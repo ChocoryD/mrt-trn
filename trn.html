@@ -157,7 +157,7 @@ body.open .wheel .strip{transform:translateY(calc((16px + env(safe-area-inset-bo
 </head>
 <body>
 <div id="start" data-step="0">
-  <div class="stp s0"><div class="logo">TRN</div><p>MRT run tracker</p><div class="spin"></div></div>
+  <div class="stp s0"><div class="logo">TRN</div><p>MRT run tracker</p><div class="spin"></div><p id="ld" aria-live="polite"></p></div>
   <div class="stp s1"><h1>Select line</h1><div class="top" id="ln"></div></div>
   <div class="stp s2"><button class="back" data-back="1">‹ Line</button><h1>Select station</h1><div style="display:flex;gap:8px;margin:0 16px 10px"><input id="sq" placeholder="Search station or code" autocomplete="off" style="flex:1;min-width:0;height:44px;border:0;border-radius:22px;padding:0 16px;background:var(--card);color:var(--ink);font:inherit"><button class="more" id="loc" style="margin:0;flex:none;width:auto;padding:0 14px;white-space:nowrap">📍 Nearest</button></div><button class="more" id="srt" style="margin:0 16px 10px;width:auto"></button><div class="stl" id="stl"></div><button class="more go" id="go">Start</button></div>
   <div class="dots" id="dots"><b></b><b></b></div>
@@ -196,7 +196,10 @@ const cap = c => `<img class="cap" src="caplets/${(c.match(/^[A-Z]+/)||[""])[0]}
 const nm = c => N.names[c] || c;
 const LN = {NSL: "North-South", EWL: "East-West", NEL: "North East", CCL: "Circle", DTL: "Downtown", TEL: "Thomson-East Coast"};
 let step = 0;
-const LINES = ["NSL", "EWL", "NEL", "CCL", "DTL", "TEL"];
+// known lines keep their order; any new line in schedule.json is appended so new data shows up without a code change
+let LINES = [];
+const lines = () => LINES = [...new Set(["NSL", "EWL", "NEL", "CCL", "DTL", "TEL", ...S.trips.map(t => t.line)])].filter(l => S.trips.some(t => t.line === l && t.dir != null));
+const col = l => N.colors[l] || "#888";
 function ends(line) { const c = {}; for (const t of S.trips) if (t.line === line && t.dir != null) { const k = t.dir + "|" + t.stops.at(-1)[0]; c[k] = (c[k] || 0) + 1; }
   const o = {}; for (const k in c) { const [d, z] = k.split("|"); if (!o[d] || c[k] > o[d][1]) o[d] = [z, c[k]]; } return o; }
 // CCL is a loop: ascending CC numbers run anticlockwise
@@ -207,10 +210,10 @@ function dlab(line, d, z) {
 }
 function render() {
   if (!S) return;
-  st.line = LINES.includes(st.line) ? st.line : "CCL";
-  document.documentElement.style.setProperty("--lc", N.colors[st.line]); document.documentElement.style.setProperty("--on-lc", st.line === "CCL" ? "#000" : "#fff"); // white on CCL orange is ~2:1
+  st.line = LINES.includes(st.line) ? st.line : LINES.includes("CCL") ? "CCL" : LINES[0];
+  document.documentElement.style.setProperty("--lc", col(st.line)); document.documentElement.style.setProperty("--on-lc", st.line === "CCL" ? "#000" : "#fff"); // white on CCL orange is ~2:1
   const e = ends(st.line), dirs = Object.keys(e).sort(); if (!dirs.includes(String(st.dir))) st.dir = +dirs[0];
-  $("ln").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" style="--c:${N.colors[l]}"><img src="caplets/lines/${l}.svg" alt="${l}"><span>${LN[l]}</span></button>`).join("");
+  $("ln").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" style="--c:${col(l)}"><img src="caplets/lines/${l}.svg" alt="${l}" onerror="this.remove()"><span>${LN[l] || l}</span></button>`).join("");
   $("flip").innerHTML = `⇄ <span>${dlab(st.line, st.dir, e[st.dir][0])}</span>`; $("flip").hidden = dirs.length < 2;
   const trips = S.trips.filter(t => t.line === st.line && t.dir === st.dir), long = trips.reduce((a, t) => t.stops.length > a.stops.length ? t : a, trips[0]);
   const codes = long.stops.map(x => x[0]); if (!codes.includes(st.stn)) st.stn = codes[codes.length >> 1];
@@ -218,21 +221,22 @@ function render() {
   setTimeout(flt);
   $("srt").textContent = byCode ? "Sorted by code · tap for route order" : "Sorted by route · tap for code";
   $("stl").innerHTML = (byCode ? [...codes].sort((a, b) => cn(a) < cn(b) ? -1 : 1) : codes).map(c => `<button data-s="${c}" class="${c === st.stn ? "on" : ""}">${cap(c)}${nm(c)}</button>`).join("");
-  $("cfg").innerHTML = `${cap(st.stn)}<span><b>${nm(st.stn)}</b><small>${st.line === "CCL" ? dlab(st.line, st.dir) : nm(long.stops[0][0]) + " → " + nm(long.stops.at(-1)[0])}</small><u>${LN[st.line]}</u></span><em>⌄</em>`;
+  $("cfg").innerHTML = `${cap(st.stn)}<span><b>${nm(st.stn)}</b><small>${st.line === "CCL" ? dlab(st.line, st.dir) : nm(long.stops[0][0]) + " → " + nm(long.stops.at(-1)[0])}</small><u>${LN[st.line] || st.line}</u></span><em>⌄</em>`;
   [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i + 1 === step));
   $("start").dataset.step = step;$("start").classList.toggle("hide", step === "app");
   const ds = days(), secs = ds[0].now, occ = [];
   // today's timetable for this line: WD = Mon-Fri, WE = Sat, PH = Sun and public holidays; SPECIAL = extra/changed runs
-  const tt = [...ds[0].act].filter(id => /_CCL/.test(id) === (st.line === "CCL")), TT = {WD: "Weekday", WE: "Saturday", PH: "Sunday / public holiday"};
-  $("note").textContent = ([...new Set(tt.map(id => TT[id.split("_")[1]]))].join(" + ") || "No service") + " timetable" + (tt.some(id => /SPECIAL/.test(id)) ? " · special runs" : "") + (stale ? " · may be out of date" : "");
+  // a service counts for this line if any of its trips run here, so new service names need no code change; unknown names show as-is
+  const sv = new Set(trips.map(t => t.service)), tt = [...ds[0].act].filter(id => sv.has(id)), TT = {WD: "Weekday", WE: "Saturday", PH: "Sunday / public holiday"};
+  $("note").textContent = ([...new Set(tt.map(id => TT[id.split("_")[1]] || id.replace(/^SERVICE_|_CCL/g, "").replaceAll("_", " ")))].join(" + ") || "No service") + " timetable" + (tt.some(id => /SPECIAL/.test(id)) ? " · special runs" : "") + (stale ? " · may be out of date" : "");
   for (const {k, act} of ds) for (const t of trips) if (act.has(t.service)) { const i = t.stops.findIndex(x => x[0] === st.stn); if (i >= 0) occ.push({t, at: t.stops[i][2] - 86400 * k, i, id: t.id + "|" + k}); }
   occ.sort((a, b) => a.at - b.at);
   let c = pin ? occ.findIndex(o => o.id === pin) : -1;
   const nx = Math.max(0, occ.findIndex(o => o.at > secs) < 0 ? occ.length - 1 : occ.findIndex(o => o.at > secs));
   if (c < 0) c = nx;
-  const list = occ.slice(Math.max(0, c - 30), c + 31).reverse(), strip = $("strip"); // left = later runs, right = earlier
+  const W = 60, list = occ.slice(Math.max(0, c - W), c + W + 1).reverse(), strip = $("strip"); // left = later runs, right = earlier
   strip.innerHTML = list.map((o, i) => `<button data-i="${i}"><b>${P(o.t.trn)}</b><span>${hm(o.at)}</span></button>`).join("");
-  strip._o = list; strip._secs = secs; cur = -1;
+  strip._o = list; strip._secs = secs; cur = -1; strip._more = [c + W + 1 < occ.length, c - W > 0]; // more runs beyond [left, right] end
   strip._now = list.indexOf(occ[nx]);
   const b = strip.children[list.indexOf(occ[c])];
   quiet = Date.now() + 800;
@@ -257,11 +261,13 @@ function upd(user) {
     if (d < bd) { bd = d; best = i; } });
   if (best !== cur && sp._now >= 0) { const t = Math.sign(best - sp._now); // list is reversed: higher index = earlier = passed
     $("tabs").firstChild.style.transform = `translateX(${(t + 1) * 100}%)`; [...$("tabs").children].slice(1).forEach(x => x.classList.toggle("on", +x.dataset.t === t)); }
+  // scrolled near an end of the loaded window and more runs exist: re-centre the window on this card now, not on the next 10 s refresh
+  if (user && best >= 0 && (best < 15 && sp._more[0] || best > sp.children.length - 16 && sp._more[1])) { const p = pin; pin = sp._o[best].id; render(); pin = p; return; }
   if (best === cur) return; cur = best; clearTimeout(tm); tm = setTimeout(() => { info(sp._o[best], sp._secs); }, user ? 450 : 0); // the sheet only opens when you tap the centred card
 }
 // run type from the whole run (all trips of one trn on one service day):
 // AM = withdrawn by noon, HD = half day (off by 17:00), PM = signs on after noon, FD = both peaks; LN = last trip leaves its terminus after ~21:30
-const RUN = {};
+let RUN = {};
 const cclKind = x => { const a = x.stops[0][0], z = x.stops.at(-1)[0]; return a + z === "CC1CC6" || a + z === "CC6CC1" ? "Shuttle" : a === z && x.stops.length >= 28 ? "Loop" : "Short working"; };
 function runType(t) {
   const k = t.line + "|" + t.service + "|" + t.trn;
@@ -279,7 +285,7 @@ function runType(t) {
   return RUN[k];
 }
 // last train to a station = the latest evening trip (leaves after 18:00) that terminates there, per line/service/direction
-const LAST = {};
+let LAST = {};
 function lastTrips(t) {
   const k = t.line + "|" + t.service;
   if (!LAST[k]) { const m = {}; for (const x of S.trips) if (x.line === t.line && x.service === t.service && x.dir != null) { const z = x.dir + "|" + x.stops.at(-1)[0]; if (!m[z] || x.stops[0][2] > m[z].stops[0][2]) m[z] = x; } LAST[k] = t.line === "CCL" ? [] : Object.values(m).filter(x => x.stops[0][2] >= 64800); }
@@ -340,8 +346,23 @@ $("q").oninput = () => { const q = $("q").value.trim().replace(/^0+(?=\d)/, "").
   for (const t of S.trips) if (t.line === st.line && t.dir === st.dir && String(t.trn).toUpperCase() === q) { const i = t.stops.findIndex(x => x[0] === st.stn); if (i >= 0) for (const d of ds) if (d.act.has(t.service)) c.push({id: t.id + "|" + d.k, at: t.stops[i][2] - 86400 * d.k}); }
   $("q").style.outline = c.length ? "" : "2px solid #e5484d"; if (!c.length) return;
   c.sort((a, b) => a.at - b.at); pin = (c.find(o => o.at >= ds[0].now) || c.at(-1)).id; render(); };
+// cache "no-cache" = always ask the server, so a newly pushed schedule.json is used (a 304 costs no download); prog gets bytes read and total (0 if unknown)
+let ver = "";
+async function get(u, prog) {
+  const r = await fetch(u, {cache: "no-cache"}); if (!r.ok) throw new Error(u + " " + r.status);
+  if (u === "schedule.json") ver = r.headers.get("etag") || r.headers.get("last-modified") || "";
+  if (!prog || !r.body) return r.json();
+  const tot = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0, rd = r.body.getReader(), parts = []; let n = 0; // gzip: length is compressed size, so no total
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; prog(n, tot); }
+  return JSON.parse(await new Blob(parts).text());
+}
+const mb = n => (n / 1048576).toFixed(1);
+// back in the app: if schedule.json changed on the server, load it and redraw without a manual reload
+document.addEventListener("visibilitychange", async () => { if (document.hidden || !S) return;
+  try { const r = await fetch("schedule.json", {method: "HEAD", cache: "no-store"}), v = r.headers.get("etag") || r.headers.get("last-modified") || "";
+    if (!r.ok || !v || v === ver) return; S = await get("schedule.json"); RUN = {}; LAST = {}; lines(); pin = null; render(); } catch (e) {} });
 (async () => {
-  try { [S, N] = await Promise.all(["schedule.json", "names.json"].map(u => fetch(u).then(r => { if (!r.ok) throw new Error(u + " " + r.status); return r.json(); }))); }
+  try { [S, N] = await Promise.all([get("schedule.json", (n, t) => $("ld").textContent = `Loading timetable… ${mb(n)}${t ? " / " + mb(t) : ""} MB`), get("names.json")]); lines(); }
   catch (e) { $("start").innerHTML = `<p class="empty">Couldn't load data (${e.message}).</p><button class="more" style="margin:0 16px;width:auto" onclick="location.reload()">Retry</button>`; return; }
   step = st.ok ? "app" : 0; render(); locate(true);
   if (!st.ok) setTimeout(() => { step = 1; render(); }, 1000); // splash on first run only
