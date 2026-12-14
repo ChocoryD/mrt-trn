@@ -239,7 +239,6 @@ function render() {
   strip._o = list; strip._secs = secs; cur = -1; strip._more = [c + W + 1 < occ.length, c - W > 0]; // more runs beyond [left, right] end
   strip._now = list.indexOf(occ[nx]);
   const b = strip.children[list.indexOf(occ[c])];
-  quiet = Date.now() + 800;
   if (b) strip.scrollLeft = b.offsetLeft - strip.clientWidth / 2 + b.offsetWidth / 2;
   upd(); try { localStorage.setItem("trn3", JSON.stringify(st)); } catch (e) {}
 }
@@ -250,7 +249,7 @@ function refresh() { const sp = $("strip"); if (!S || step !== "app" || document
 setInterval(refresh, 10000); document.addEventListener("visibilitychange", refresh);
 $("body").addEventListener("scroll", () => act = Date.now());
 // continuous fisheye: size and fade follow distance from the centre
-let quiet = 0;
+let rc;
 function upd(user) {
   const sp = $("strip"), mid = sp.scrollLeft + sp.clientWidth / 2; let best = -1, bd = 1e9;
   [...sp.children].forEach((b, i) => { const sd = b.offsetLeft + b.offsetWidth / 2 - mid, d = Math.abs(sd), n = d / 102;
@@ -261,8 +260,8 @@ function upd(user) {
     if (d < bd) { bd = d; best = i; } });
   if (best !== cur && sp._now >= 0) { const t = Math.sign(best - sp._now); // list is reversed: higher index = earlier = passed
     $("tabs").firstChild.style.transform = `translateX(${(t + 1) * 100}%)`; [...$("tabs").children].slice(1).forEach(x => x.classList.toggle("on", +x.dataset.t === t)); }
-  // scrolled near an end of the loaded window and more runs exist: re-centre the window on this card now, not on the next 10 s refresh
-  if (user && best >= 0 && (best < 15 && sp._more[0] || best > sp.children.length - 16 && sp._more[1])) { const p = pin; pin = sp._o[best].id; render(); pin = p; return; }
+  // scrolled near an end of the loaded window and more runs exist: re-centre the window on this card once the scroll settles (150 ms quiet), so a fling keeps its momentum
+  clearTimeout(rc); if (user && best >= 0 && (best < 15 && sp._more[0] || best > sp.children.length - 16 && sp._more[1])) { const id = sp._o[best].id; rc = setTimeout(() => { const p = pin; pin = id; render(); pin = p; }, 150); }
   if (best === cur) return; cur = best; clearTimeout(tm); tm = setTimeout(() => { info(sp._o[best], sp._secs); }, user ? 450 : 0); // the sheet only opens when you tap the centred card
 }
 // run type from the whole run (all trips of one trn on one service day):
@@ -318,11 +317,11 @@ function sheet(open, dy = 0, drag = false) {
   $("scrim").onclick = () => sheet(false); }
 // mouse wheel / trackpad: vertical wheel scrolls the horizontal strip
 $("strip").addEventListener("wheel", e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); $("strip").scrollBy({left: e.deltaY, behavior: "auto"}); }, {passive: false});
-$("strip").onscroll =() => { act = Date.now(); if (Date.now() < quiet) quiet = Date.now() + 600; requestAnimationFrame(() => upd(true)); }; // programmatic scrolls (render, tabs) stay quiet until they settle
+$("strip").onscroll =() => { act = Date.now(); requestAnimationFrame(() => upd(true)); };
 $("strip").onclick = e => { const b = e.target.closest("button"); if (!b) return;
   if (+b.dataset.i === cur) sheet(true); else b.scrollIntoView({behavior: "smooth", inline: "center", block: "nearest"}); };
 $("tabs").onclick = e => { const b = e.target.closest("button"), sp = $("strip"); if (!b) return;
-  quiet = Date.now() + 1000; if (document.body.classList.contains("open")) sheet(false); // a tab-driven scroll must not pop the sheet
+  if (document.body.classList.contains("open")) sheet(false); // a tab-driven scroll must not pop the sheet
   if (pin) { pin = null; render(); } // pinned far-away run: re-centre on now first
   if (sp._now < 0) return;
   const t = sp.children[Math.min(Math.max(sp._now + +b.dataset.t, 0), sp.children.length - 1)]; if (t) t.scrollIntoView({behavior: "smooth", inline: "center", block: "nearest"}); };
@@ -352,8 +351,10 @@ async function get(u, prog) {
   const r = await fetch(u, {cache: "no-cache"}); if (!r.ok) throw new Error(u + " " + r.status);
   if (u === "schedule.json") ver = r.headers.get("etag") || r.headers.get("last-modified") || "";
   if (!prog || !r.body) return r.json();
-  const tot = r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length") || 0, rd = r.body.getReader(), parts = []; let n = 0; // gzip: length is compressed size, so no total
-  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; prog(n, tot); }
+  // gzip (GitHub Pages): content-length is the compressed size, so use the size remembered from the last load
+  const tot = (r.headers.get("content-encoding") ? 0 : +r.headers.get("content-length")) || +localStorage.getItem("trnSize") || 0, rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); n += value.length; prog(n, Math.max(n, tot)); }
+  try { localStorage.setItem("trnSize", n); } catch (e) {}
   return JSON.parse(await new Blob(parts).text());
 }
 const mb = n => (n / 1048576).toFixed(1);
