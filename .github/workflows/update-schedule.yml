@@ -1,4 +1,4 @@
-# Pulls the train GTFS from LTA DataMall every day and commits schedule.json and names.json (new stations) when they changed.
+# Pulls the train GTFS from LTA DataMall every day and merges a PR with schedule.json and names.json (new stations) when they changed.
 # Needs repo secret LTA_ACCOUNT_KEY (your DataMall AccountKey).
 name: Update schedule
 on:
@@ -7,6 +7,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+  pull-requests: write
 concurrency: update-schedule
 jobs:
   update:
@@ -31,10 +32,19 @@ jobs:
         run: |
           node tools/build.js "$RUNNER_TEMP/gtfs" schedule.json names.json
           node test-days.js
-      - name: Commit if changed
+      - name: Open and merge a PR if changed
+        # main only takes changes through pull requests, so the update goes in as one
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           git diff --quiet schedule.json names.json && { echo "No timetable change"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B=auto/timetable
+          git switch -c $B
           git commit -m "Update timetable from DataMall" schedule.json names.json
-          git push
+          git push -f origin $B
+          # a PR left open by an earlier failed run is reused
+          gh pr view $B --json state -q .state 2>/dev/null | grep -q OPEN ||
+            gh pr create --base main --head $B --title "Update timetable from DataMall" --body "Daily DataMall GTFS update."
+          gh pr merge $B --squash --delete-branch
