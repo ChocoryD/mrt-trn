@@ -1,0 +1,50 @@
+# Pulls the train GTFS from LTA DataMall every day and merges a PR with schedule.json and names.json (new stations) when they changed.
+# Needs repo secret LTA_ACCOUNT_KEY (your DataMall AccountKey).
+name: Update schedule
+on:
+  schedule:
+    - cron: "0 19 * * *" # 03:00 Singapore time
+  workflow_dispatch:
+permissions:
+  contents: write
+  pull-requests: write
+concurrency: update-schedule
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download GTFS from DataMall
+        env:
+          KEY: ${{ secrets.LTA_ACCOUNT_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::Add the repo secret LTA_ACCOUNT_KEY (your DataMall AccountKey)"; exit 1; }
+          curl -sSf --retry 3 -H "AccountKey: $KEY" -H "accept: application/json" \
+            https://datamall2.mytransport.sg/ltaodataservice/GTFSScheduleTrain -o "$RUNNER_TEMP/link.json"
+          # the Link is a presigned S3 URL that expires after 15 minutes, so fetch it straight away
+          LINK=$(node -e 'const j=require(process.argv[1]),v=j.value;const l=(Array.isArray(v)?v[0]:v||j)?.Link;if(!l)throw new Error("no Link in "+JSON.stringify(j));console.log(l)' "$RUNNER_TEMP/link.json")
+          curl -sSf --retry 3 "$LINK" -o "$RUNNER_TEMP/gtfs.zip"
+          unzip -o -q "$RUNNER_TEMP/gtfs.zip" -d "$RUNNER_TEMP/gtfs"
+      - name: Build and check
+        run: |
+          node tools/build.js "$RUNNER_TEMP/gtfs" schedule.json names.json
+          node test-days.js
+      - name: Open and merge a PR if changed
+        # main only takes changes through pull requests, so the update goes in as one
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git diff --quiet schedule.json names.json && { echo "No timetable change"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          B=auto/timetable
+          git switch -c $B
+          git commit -m "Update timetable from DataMall" schedule.json names.json
+          git push -f origin $B
+          # a PR left open by an earlier failed run is reused
+          gh pr view $B --json state -q .state 2>/dev/null | grep -q OPEN ||
+            gh pr create --base main --head $B --title "Update timetable from DataMall" --body "Daily DataMall GTFS update."
+          gh pr merge $B --squash --delete-branch
