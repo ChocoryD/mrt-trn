@@ -1,4 +1,4 @@
-# Pulls the train GTFS from LTA DataMall every day and commits schedule.json when it changed.
+# Pulls the train GTFS from LTA DataMall every day and commits schedule.json and names.json (new stations) when they changed.
 # Needs repo secret LTA_ACCOUNT_KEY (your DataMall AccountKey).
 name: Update schedule
 on:
@@ -29,12 +29,12 @@ jobs:
           unzip -o -q "$RUNNER_TEMP/gtfs.zip" -d "$RUNNER_TEMP/gtfs"
       - name: Build and check
         run: |
-          node tools/build.js "$RUNNER_TEMP/gtfs" schedule.json
+          node tools/build.js "$RUNNER_TEMP/gtfs" schedule.json names.json
           node test-days.js
       - name: Commit if changed
         run: |
-          git diff --quiet schedule.json && { echo "No timetable change"; exit 0; }
+          git diff --quiet schedule.json names.json && { echo "No timetable change"; exit 0; }
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -m "Update timetable from DataMall" schedule.json
+          git commit -m "Update timetable from DataMall" schedule.json names.json
           git push

@@ -28,7 +28,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.3 "Plus Jakarta 
 .row{display:flex;gap:8px;margin:14px 16px 0}
 .row input{height:52px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font:inherit;font-size:16px;padding:0 12px;width:96px;font-weight:700;text-align:center}
 #cfg{flex:1;min-width:0;height:52px;display:flex;align-items:center;gap:12px;border:0;border-radius:14px;background:var(--card);color:var(--ink);font:inherit;padding:0 14px;text-align:left}
-#cfg i,.stl i{font-style:normal;font-weight:800;font-size:13px;background:var(--lc);color:var(--on-lc,#fff);border-radius:8px;padding:3px 7px;min-width:34px;text-align:center}
+/* station code without an SVG (e.g. a new station): capx() draws one in the caplet font */
+@font-face{font-family:"LTA Medium";src:url(fonts/LTAIdentity-Medium.ttf) format("truetype");font-display:block}
 #cfg span{flex:1;min-width:0;font-weight:700;line-height:1.15;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #cfg small{display:block;font-weight:500;font-size:12px;color:var(--mute)}
 #cfg em{font-style:normal;color:var(--mute)}
@@ -192,7 +193,17 @@ function days() {
   return [0, 1].map(k => { const d = new Date(day - k * 864e5);
     return {k, now: secs + 86400 * k, act: active(d.toISOString().slice(0, 10).replaceAll("-", ""), (d.getUTCDay() + 6) % 7)}; });
 }
-const cap = c => `<img class="cap" src="caplets/${(c.match(/^[A-Z]+/)||[""])[0]}/${c}.svg" alt="${c}" onerror="this.outerHTML='<i>'+this.alt+'</i>'">`;
+const cap = c => `<img class="cap" src="caplets/${(c.match(/^[A-Z]+/)||[""])[0]}/${c}.svg" alt="${c}" onerror="capx(this)">`;
+// no SVG for this code: build one like the real caplets. Outline from CC5.svg, drawn twice to stretch for longer codes;
+// text is LTA Identity Medium at 70 units (matches the SVG text), letters and number split by a space, centred by ink.
+const CAPO = "M235.19,45.71c-1.96-8.25-4.9-16.2-8.7-23.74-2.13-4.22-6.23-10.6-12.31-15.32-5-3.89-11.17-6.65-18.54-6.65H42.49c-7.37,0-13.54,2.76-18.54,6.65-6.08,4.72-10.18,11.1-12.31,15.32-3.8,7.53-6.75,15.49-8.7,23.74-1.92,8.1-2.94,16.52-2.94,25.16s1.02,17.06,2.94,25.16c1.96,8.25,4.9,16.2,8.7,23.74,2.13,4.22,6.23,10.6,12.31,15.32,5,3.89,11.17,6.65,18.54,6.65h153.15c7.37,0,13.54-2.76,18.54-6.65,6.08-4.72,10.18-11.1,12.31-15.32,3.8-7.54,6.74-15.49,8.7-23.74,1.92-8.1,2.94-16.52,2.94-25.16s-1.02-17.06-2.94-25.16Z",
+  CAPI = "M219.61,25.44c-2.1-4.15-10.03-17.7-23.99-17.7H42.5c-13.96,0-21.89,13.55-23.99,17.7-7.15,14.17-10.78,29.46-10.78,45.44s3.63,31.27,10.78,45.43c2.1,4.15,10.02,17.71,23.99,17.71h153.12c13.97,0,21.89-13.55,23.99-17.71,7.15-14.17,10.78-29.45,10.78-45.43s-3.63-31.27-10.78-45.44Z", capm = document.createElement("canvas").getContext("2d");
+function capx(img) { const c = img.alt, t = S.trips.find(t => t.stops.some(s => s[0] === c)), k = col(t && t.line), [r, g, b] = [1, 3, 5].map(i => parseInt(k.slice(i, i + 2), 16) || 136);
+  if (!document.fonts.check('70px "LTA Medium"')) return document.fonts.load('70px "LTA Medium"').then(() => img.isConnected && capx(img));
+  const txt = c.replace(/^[A-Z]+/, "$& "); capm.font = '70px "LTA Medium"'; const m = capm.measureText(txt), L = m.actualBoundingBoxLeft, R = m.actualBoundingBoxRight,
+    w = Math.max(238.11, L + R + 93), d = w - 238.11, two = p => `<path d="${p}"/>` + (d ? `<path d="${p}" transform="translate(${d})"/>` : "");
+  img.outerHTML = `<svg class="cap" viewBox="0 0 ${w} 141.73" width="${w}" height="141.73" role="img" aria-label="${c}"><g fill="#fff">${two(CAPO)}</g><g fill="${k}">${two(CAPI)}</g>` +
+    `<text x="${(w - R + L) / 2}" y="97" font-family="LTA Medium" font-size="70" fill="${.299 * r + .587 * g + .114 * b > 160 ? "#231f20" : "#fff"}">${txt}</text></svg>`; }
 const nm = c => N.names[c] || c;
 const LN = {NSL: "North-South", EWL: "East-West", NEL: "North East", CCL: "Circle", DTL: "Downtown", TEL: "Thomson-East Coast"};
 let step = 0;
@@ -213,7 +224,7 @@ function render() {
   st.line = LINES.includes(st.line) ? st.line : LINES.includes("CCL") ? "CCL" : LINES[0];
   document.documentElement.style.setProperty("--lc", col(st.line)); document.documentElement.style.setProperty("--on-lc", st.line === "CCL" ? "#000" : "#fff"); // white on CCL orange is ~2:1
   const e = ends(st.line), dirs = Object.keys(e).sort(); if (!dirs.includes(String(st.dir))) st.dir = +dirs[0];
-  $("ln").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" style="--c:${col(l)}"><img src="caplets/lines/${l}.svg" alt="${l}" onerror="this.remove()"><span>${LN[l] || l}</span></button>`).join("");
+  $("ln").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" style="--c:${col(l)}"><img src="caplets/lines/${l}.svg" alt="${l}" onerror="this.remove()"><span>${LN[l] || N.lines?.[l] || l}</span></button>`).join("");
   $("flip").innerHTML = `⇄ <span>${dlab(st.line, st.dir, e[st.dir][0])}</span>`; $("flip").hidden = dirs.length < 2;
   const trips = S.trips.filter(t => t.line === st.line && t.dir === st.dir), long = trips.reduce((a, t) => t.stops.length > a.stops.length ? t : a, trips[0]);
   const codes = long.stops.map(x => x[0]); if (!codes.includes(st.stn)) st.stn = codes[codes.length >> 1];
@@ -221,7 +232,7 @@ function render() {
   setTimeout(flt);
   $("srt").textContent = byCode ? "Sorted by code · tap for route order" : "Sorted by route · tap for code";
   $("stl").innerHTML = (byCode ? [...codes].sort((a, b) => cn(a) < cn(b) ? -1 : 1) : codes).map(c => `<button data-s="${c}" class="${c === st.stn ? "on" : ""}">${cap(c)}${nm(c)}</button>`).join("");
-  $("cfg").innerHTML = `${cap(st.stn)}<span><b>${nm(st.stn)}</b><small>${st.line === "CCL" ? dlab(st.line, st.dir) : nm(long.stops[0][0]) + " → " + nm(long.stops.at(-1)[0])}</small><u>${LN[st.line] || st.line}</u></span><em>⌄</em>`;
+  $("cfg").innerHTML = `${cap(st.stn)}<span><b>${nm(st.stn)}</b><small>${st.line === "CCL" ? dlab(st.line, st.dir) : nm(long.stops[0][0]) + " → " + nm(long.stops.at(-1)[0])}</small><u>${LN[st.line] || N.lines?.[st.line] || st.line}</u></span><em>⌄</em>`;
   [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i + 1 === step));
   $("start").dataset.step = step;$("start").classList.toggle("hide", step === "app");
   const ds = days(), secs = ds[0].now, occ = [];
