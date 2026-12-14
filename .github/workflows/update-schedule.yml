@@ -25,7 +25,8 @@ jobs:
           curl -sSf --retry 3 -H "AccountKey: $KEY" -H "accept: application/json" \
             https://datamall2.mytransport.sg/ltaodataservice/GTFSScheduleTrain -o "$RUNNER_TEMP/link.json"
           # the Link is a presigned S3 URL that expires after 15 minutes, so fetch it straight away
-          LINK=$(node -e 'const j=require(process.argv[1]),v=j.value;const l=(Array.isArray(v)?v[0]:v||j)?.Link;if(!l)throw new Error("no Link in "+JSON.stringify(j));console.log(l)' "$RUNNER_TEMP/link.json")
+          # DataMall sends "link" (lower case); the log is public, so on error print only the field names
+          LINK=$(node -e 'const j=require(process.argv[1]),v=j.value,o=(Array.isArray(v)?v[0]:v)||j,l=o?.link||o?.Link;if(!l)throw new Error("no link; fields: "+Object.keys(o||{}));console.log(l)' "$RUNNER_TEMP/link.json")
           curl -sSf --retry 3 "$LINK" -o "$RUNNER_TEMP/gtfs.zip"
           unzip -o -q "$RUNNER_TEMP/gtfs.zip" -d "$RUNNER_TEMP/gtfs"
       - name: Build and check
