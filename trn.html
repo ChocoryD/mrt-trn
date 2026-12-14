@@ -119,7 +119,7 @@ h1,.logo,#grab h2{font-weight:800;letter-spacing:-.03em}
 #cfg:active{transform:scale(.98)}
 .row{margin-right:16px}.row input{width:100%;min-width:0}
 #flip{flex:none;max-width:55%;height:52px;border:0;border-radius:24px;padding:0 16px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:inset 0 0 0 2px var(--lc)}
-#flip span{overflow:hidden;text-overflow:ellipsis}#flip:active{transform:scale(.97)}
+#flip[hidden]{display:none}#flip span{overflow:hidden;text-overflow:ellipsis}#flip:active{transform:scale(.97)}
 .tabs{position:relative;z-index:4;display:flex;margin:22px 16px 0;padding:3px;background:var(--fill);border-radius:99px}
 .tabs i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:99px;background:var(--lc);transition:transform .35s cubic-bezier(.215,.61,.355,1)}
 .tabs button{position:relative;flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:700;padding:9px 0;transition:color .2s}
@@ -151,6 +151,7 @@ body.open .wheel .strip{transform:translateY(calc((16px + env(safe-area-inset-bo
 #ln button.on{box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card))}
 .stl{background:none;border-radius:0;scrollbar-width:thin;scrollbar-color:var(--fill) transparent;display:flex;flex-direction:column;gap:8px}
 .stl button{flex:none;border:0;border-radius:18px;background:var(--card);padding:12px 14px;font-size:17px;font-weight:600}
+.stl.none::after{content:"No station matches";text-align:center;color:var(--mute);font-weight:600;padding:16px}
 .stl .on{background:color-mix(in srgb,var(--lc) 16%,var(--card));box-shadow:inset 0 0 0 2px var(--lc);font-weight:800}
 #start .go{height:56px;font-size:17px;font-weight:700}
 @media (prefers-reduced-motion:reduce){.stp,.go::after{animation:none}.tabs i,.dots b,.prog i{transition:none}}
@@ -223,11 +224,14 @@ function render() {
   if (!S) return;
   st.line = LINES.includes(st.line) ? st.line : LINES.includes("CCL") ? "CCL" : LINES[0];
   document.documentElement.style.setProperty("--lc", col(st.line)); document.documentElement.style.setProperty("--on-lc", st.line === "CCL" ? "#000" : "#fff"); // white on CCL orange is ~2:1
-  const e = ends(st.line), dirs = Object.keys(e).sort(); if (!dirs.includes(String(st.dir))) st.dir = +dirs[0];
+  const e = ends(st.line), dirs = Object.keys(e).sort(); st.dir = dirs.includes(String(st.dir)) ? +st.dir : +dirs[0];
   $("ln").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" style="--c:${col(l)}"><img src="caplets/lines/${l}.svg" alt="${l}" onerror="this.remove()"><span>${LN[l] || N.lines?.[l] || l}</span></button>`).join("");
   $("flip").innerHTML = `⇄ <span>${dlab(st.line, st.dir, e[st.dir][0])}</span>`; $("flip").hidden = dirs.length < 2;
   const trips = S.trips.filter(t => t.line === st.line && t.dir === st.dir), long = trips.reduce((a, t) => t.stops.length > a.stops.length ? t : a, trips[0]);
-  const codes = long.stops.map(x => x[0]); if (!codes.includes(st.stn)) st.stn = codes[codes.length >> 1];
+  // route order from the longest trip; stops only other trips serve go in after the stop before them; a trip sharing no stop (the CG shuttle) goes at the end
+  const codes = long.stops.map(x => x[0]);
+  for (const t of trips) { let p = t.stops.some(([c]) => codes.includes(c)) ? -1 : codes.length - 1; for (const [c] of t.stops) { const j = codes.indexOf(c); if (j >= 0) p = j; else codes.splice(++p, 0, c); } }
+  if (!codes.includes(st.stn)) { st.stn = codes[codes.length >> 1]; st.man = 0; }
   const cn = c => c.replace(/\d+$/, "") + (c.match(/\d+$/)||[""])[0].padStart(3, "0");
   setTimeout(flt);
   $("srt").textContent = byCode ? "Sorted by code · tap for route order" : "Sorted by route · tap for code";
@@ -238,9 +242,10 @@ function render() {
   const ds = days(), secs = ds[0].now, occ = [];
   // today's timetable for this line: WD = Mon-Fri, WE = Sat, PH = Sun and public holidays; SPECIAL = extra/changed runs
   // a service counts for this line if any of its trips run here, so new service names need no code change; unknown names show as-is
-  const sv = new Set(trips.map(t => t.service)), tt = [...ds[0].act].filter(id => sv.has(id)), TT = {WD: "Weekday", WE: "Saturday", PH: "Sunday / public holiday"};
-  $("note").textContent = ([...new Set(tt.map(id => TT[id.split("_")[1]] || id.replace(/^SERVICE_|_CCL/g, "").replaceAll("_", " ")))].join(" + ") || "No service") + " timetable" + (tt.some(id => /SPECIAL/.test(id)) ? " · special runs" : "") + (stale ? " · may be out of date" : "");
   for (const {k, act} of ds) for (const t of trips) if (act.has(t.service)) { const i = t.stops.findIndex(x => x[0] === st.stn); if (i >= 0) occ.push({t, at: t.stops[i][2] - 86400 * k, i, id: t.id + "|" + k}); }
+  // label also names yesterday's service while its after-midnight runs are still to come
+  const sv = new Set(trips.map(t => t.service)), tt = [...new Set([...ds[0].act].filter(id => sv.has(id)).concat(occ.filter(o => o.id.endsWith("|1") && o.at > secs).map(o => o.t.service)))], TT = {WD: "Weekday", WE: "Saturday", PH: "Sunday / public holiday"};
+  $("note").textContent = ([...new Set(tt.map(id => TT[id.split("_")[1]] || id.replace(/^SERVICE_|_CCL/g, "").replaceAll("_", " ")))].join(" + ") || "No service") + " timetable" + (tt.some(id => /SPECIAL/.test(id)) ? " · special runs" : "") + (stale ? " · may be out of date" : "");
   occ.sort((a, b) => a.at - b.at);
   let c = pin ? occ.findIndex(o => o.id === pin) : -1;
   const nx = Math.max(0, occ.findIndex(o => o.at > secs) < 0 ? occ.length - 1 : occ.findIndex(o => o.at > secs));
@@ -305,9 +310,10 @@ function info(o, secs) {
   if (!o) return;
   const dm = Math.round((o.at - secs) / 60), [rt, ra, rz, ph] = runType(o.t), ck = o.t.line === "CCL" ? cclKind(o.t) : "", lt = lastTrips(o.t);
   $("ttl").innerHTML = `<h2>${P(o.t.trn)}<span class="rt">${rt}</span>${ck ? `<span class="rt k${ck[0]}">${ck === "Loop" ? dlab("CCL", o.t.dir) : ck}</span>` : ""}</h2><div class="rr">Run ${hm(ra)} – ${hm(rz)}</div>${ph?.length > 1 ? `<div class="ph${phX ? " x" : ""}" id="ph">${ph.map((p, i) => `<div class="${p[1] <= o.t.stops[0][2] && o.t.stops[0][2] <= p[2] ? "on" : ""}"><time>${hm(p[1])}–${hm(p[2])}</time><b>${p[3] === 1 && !p[0].includes("|") && p[0].includes("⇄") ? p[4] : p[0].split("|")[0]}${i === ph.length - 1 ? `<em>${p[3] === 1 ? "Last trip" : "Ends run"}</em>` : ""}</b><small>${p[0].split("|")[1] || ""}</small></div>`).join("")}</div><button class="phc" id="phc"></button>` : ""}${lt.length ? `<div class="rr lt">★ Last train to ${lt.map(x => nm(x.stops.at(-1)[0]) + " (" + hm(x.stops[0][2]) + ")").join(" · ")}</div>` : ""}<div class="r">${nm(o.t.stops[0][0])} → ${nm(o.t.stops.at(-1)[0])}</div><div class="p">${hm(o.at)} at ${nm(st.stn)} · ${dm > 0 ? "in " + dm + " min" : dm === 0 ? "now" : -dm + " min ago"}</div><div class="prog"><i style="width:${(o.i + 1) / o.t.stops.length * 100}%"></i></div><div class="cnt">Stop ${o.i + 1} of ${o.t.stops.length}</div>`;
-  $("body").innerHTML = o.t.stops.map((x, i) => `<div class="s${i === o.i ? " at" : i < o.i ? " past" : ""}"><time>${hm(x[1])}</time><span>${cap(x[0])}${nm(x[0])}</span></div>`).join("");
+  $("body").innerHTML = o.t.stops.map((x, i) => `<div class="s${i === o.i ? " at" : i < o.i ? " past" : ""}"><time>${hm(x[2])}</time><span>${cap(x[0])}${nm(x[0])}</span></div>`).join("");
   const pe = $("ph"); if (pe) { const hh = () => phX ? Math.min(pe.children.length * 56, innerHeight * .32) + "px" : "56px"; pe.style.height = hh(); const f = () => { $("phc").textContent = phX ? "Collapse ▴" : `Phase ${Math.round(pe.scrollTop / 56) + 1} of ${pe.children.length} · swipe ↕ · tap to expand`; }; pe.onscroll = f; const i = Math.max(0, [...pe.children].findIndex(d => d.classList.contains("on"))); pe.scrollTop = phX ? 0 : i * 56; f(); $("phc").onclick = () => { phX = !phX; pe.classList.toggle("x", phX); pe.style.height = hh(); pe.scrollTop = phX ? 0 : i * 56; f(); }; }
-  const at = $("body").querySelector(".at"); if (at) $("body").scrollTop = at.offsetTop - 120; // keep the current stop in view when the run changes
+  const at = $("body").querySelector(".at"); if (at && $("body")._id !== o.id) $("body").scrollTop = at.offsetTop - 120; // keep the current stop in view when the run changes; a 10 s refresh of the same run keeps your scroll
+  $("body")._id = o.id;
 }
 // bottom sheet (motion-prompt #051): rises easeOutCubic .4s, handle drag down to close, scrim .36
 function sheet(open, dy = 0, drag = false) {
@@ -337,14 +343,18 @@ $("tabs").onclick = e => { const b = e.target.closest("button"), sp = $("strip")
   if (sp._now < 0) return;
   const t = sp.children[Math.min(Math.max(sp._now + +b.dataset.t, 0), sp.children.length - 1)]; if (t) t.scrollIntoView({behavior: "smooth", inline: "center", block: "nearest"}); };
 $("ln").onclick = e => { const l = e.target.closest("button")?.dataset.l; if (l) { st.line = l; pin = null; render(); } };
-$("stl").onclick = e => { const b = e.target.closest("button"); if (b) { st.stn = b.dataset.s; pin = null; render(); } };
+$("stl").onclick = e => { const b = e.target.closest("button"); if (b) { st.stn = b.dataset.s; st.man = 1; pin = null; render(); } };
 $("flip").onclick = () => { const ds = Object.keys(ends(st.line)).sort(); st.dir = +ds[(ds.indexOf(String(st.dir)) + 1) % ds.length]; pin = null; render(); };
-const flt = () => { const q = $("sq").value.trim().toLowerCase(); for (const b of $("stl").children) b.style.display = !q || (b.textContent + b.dataset.s).toLowerCase().includes(q) ? "" : "none"; };
+const flt = () => { const q = $("sq").value.trim().toLowerCase(); for (const b of $("stl").children) b.style.display = !q || (b.textContent + b.dataset.s).toLowerCase().includes(q) ? "" : "none";
+  $("stl").classList.toggle("none", ![...$("stl").children].some(b => b.style.display !== "none")); };
 $("sq").oninput = flt;
-function locate(silent) { const b = $("loc"); if (!navigator.geolocation) { if (!silent) b.textContent = "No location"; return; } if (!silent) b.textContent = "Locating…";
+// silent (automatic) calls never override a station the user picked by hand; the Nearest button does
+function locate(silent) { const b = $("loc"); if (silent && st.man) return; if (!navigator.geolocation) { if (!silent) b.textContent = "No location"; return; } if (!silent) b.textContent = "Locating…";
   navigator.geolocation.getCurrentPosition(p => { if (!silent) b.textContent = "📍 Nearest"; let best, d0 = 1e9; for (const x of $("stl").children) { const q = N.pos && N.pos[x.dataset.s]; if (!q) continue; const d = (q[0] - p.coords.latitude) ** 2 + ((q[1] - p.coords.longitude) * .9997) ** 2; if (d < d0) { d0 = d; best = x.dataset.s; } } if (best && best !== st.stn) { st.stn = best; pin = null; $("sq").value = ""; render(); } },
     () => { if (!silent) { b.textContent = "Location denied"; setTimeout(() => b.textContent = "📍 Nearest", 3000); } }, { timeout: 8000, maximumAge: 60000 }); }
-$("loc").onclick = () => locate();
+$("loc").onclick = () => { st.man = 0; locate(); };
+document.addEventListener("keydown", e => { if (e.key !== "Escape") return;
+  if (document.body.classList.contains("open")) sheet(false); else if (step !== "app" && st.ok) { step = "app"; render(); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) locate(true); });
 $("srt").onclick = () => { byCode = !byCode; render(); };
 $("cfg").onclick =() => { step = 1; render(); };
@@ -353,9 +363,11 @@ $("start").addEventListener("click", e => { const b = e.target.closest("[data-ba
 $("ln").addEventListener("click", e => { if (e.target.closest("button")) { step = 2; render(); const b = $("stl").querySelector(".on"); if (b) $("stl").scrollTop = b.offsetTop - 160; locate(true); } });
 $("q").oninput = () => { const q = $("q").value.trim().replace(/^0+(?=\d)/, "").toUpperCase(); if (!S) return; if (!q) { $("q").style.outline = ""; return; }
   const ds = days(), c = []; // every pass of this run at the station in the days shown; jump to the next one, else the latest
-  for (const t of S.trips) if (t.line === st.line && t.dir === st.dir && String(t.trn).toUpperCase() === q) { const i = t.stops.findIndex(x => x[0] === st.stn); if (i >= 0) for (const d of ds) if (d.act.has(t.service)) c.push({id: t.id + "|" + d.k, at: t.stops[i][2] - 86400 * d.k}); }
+  for (const t of S.trips) if (t.line === st.line && t.dir != null && String(t.trn).toUpperCase() === q) { const i = t.stops.findIndex(x => x[0] === st.stn); if (i >= 0) for (const d of ds) if (d.act.has(t.service)) c.push({id: t.id + "|" + d.k, at: t.stops[i][2] - 86400 * d.k, dir: t.dir}); }
   $("q").style.outline = c.length ? "" : "2px solid #e5484d"; if (!c.length) return;
-  c.sort((a, b) => a.at - b.at); pin = (c.find(o => o.at >= ds[0].now) || c.at(-1)).id; render(); };
+  // prefer the shown direction; a run only in the other direction switches to it
+  const m = c.filter(o => o.dir === st.dir), cc = m.length ? m : c;
+  cc.sort((a, b) => a.at - b.at); const o = cc.find(o => o.at >= ds[0].now) || cc.at(-1); st.dir = o.dir; pin = o.id; render(); };
 // cache "no-cache" = always ask the server, so a newly pushed schedule.json is used (a 304 costs no download); prog gets bytes read and total (0 if unknown)
 let ver = "";
 async function get(u, prog) {
