@@ -179,10 +179,10 @@ if (!st || typeof st !== "object") st = {};
 const hm = s => { s = ((s / 60 % 1440) + 1440) % 1440 | 0; return String(s / 60 | 0).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0"); };
 const sgt = () => Object.fromEntries(new Intl.DateTimeFormat("en-CA", {timeZone: "Asia/Singapore", hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"}).formatToParts(new Date()).map(x => [x.type, x.value]));
 let stale = false;
-// shortcut: once the date is past every service's end the weekday/PH patterns keep repeating (specials excluded); upgrade = regenerate schedule.json
+// shortcut: past the data end, services running to the last end date keep repeating (one-off and replaced ones excluded); the daily DataMall update keeps this rare
 function active(ds, dow) {
-  const a = new Set(), late = ds > Math.max(...Object.values(S.services).map(v => v.end)); if (late) stale = true;
-  for (const id in S.services) { const v = S.services[id]; if (v.days[dow] && v.start <= ds && (ds <= v.end || late && !/SPECIAL/.test(id))) a.add(id); }
+  const last = Object.values(S.services).reduce((m, v) => v.end > m ? v.end : m, ""), late = ds > last, a = new Set(); if (late) stale = true;
+  for (const id in S.services) { const v = S.services[id]; if (v.days[dow] && v.start <= ds && (ds <= v.end || late && v.end === last && !/SPECIAL/.test(id))) a.add(id); }
   for (const [id, d, t] of S.exceptions) if (d === ds) t === 1 ? a.add(id) : a.delete(id);
   return a;
 }

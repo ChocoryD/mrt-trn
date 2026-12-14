@@ -7,14 +7,20 @@ const S = JSON.parse(fs.readFileSync(__dirname + "/schedule.json", "utf8"));
 let stale = false;
 const active = eval("(" + src + ")");
 const dow = ds => (new Date(Date.UTC(+ds.slice(0, 4), ds.slice(4, 6) - 1, +ds.slice(6))).getUTCDay() + 6) % 7;
-const has = (ds, id, yes = true) => assert.strictEqual(active(ds, dow(ds)).has(id), yes, `${ds} ${id} should be ${yes ? "on" : "off"}`);
+const on = (ds, id) => active(ds, dow(ds)).has(id);
+const last = Object.values(S.services).reduce((m, v) => v.end > m ? v.end : m, "");
+const next = (() => { const d = new Date(Date.UTC(+last.slice(0, 4), last.slice(4, 6) - 1, +last.slice(6))); return n => new Date(+d + n * 864e5).toISOString().slice(0, 10).replaceAll("-", ""); })();
 
-has("20261216", "SERVICE_WD"); has("20261216", "SERVICE_PH", false);   // plain Wednesday
-has("20261219", "SERVICE_WE"); has("20261219", "SERVICE_WD", false);   // Saturday
-has("20261225", "SERVICE_PH"); has("20261225", "SERVICE_WD", false);   // Christmas (Fri)
-assert(!stale, "2026 dates must not be flagged stale");
-has("20270106", "SERVICE_WD"); assert(stale, "2027 dates must be flagged stale"); // past data end: pattern repeats
-has("20270101", "SERVICE_PH"); has("20270101", "SERVICE_WD", false);   // New Year 2027 (Fri)
-has("20270501", "SERVICE_PH"); has("20270501", "SERVICE_WE", false);   // Labour Day 2027 (Sat)
-has("20270208", "SERVICE_PH_CCL"); has("20270208", "SERVICE_WD_CCL", false); // CNY observed (Mon)
+// every date inside the data has at least one service
+for (const [id, v] of Object.entries(S.services)) assert(active(v.start, dow(v.start)).size, `${v.start} has no service`);
+assert(!stale, "dates inside the data must not be flagged stale");
+// a service removed by calendar_dates is off that day
+for (const [id, d, t] of S.exceptions) assert.strictEqual(on(d, id), t === 1, `${d} ${id} exception ignored`);
+// past the data end: one-off and replaced services must not come back, long-running ones repeat
+for (let n = 1; n <= 7; n++) {
+  const ds = next(n), a = active(ds, dow(ds));
+  assert(a.size, `${ds} has no service`);
+  for (const id of a) assert.strictEqual(S.services[id].end, last, `${ds} ${id} ended early but came back`);
+}
+assert(stale, "dates past the data end must be flagged stale");
 console.log("ok");

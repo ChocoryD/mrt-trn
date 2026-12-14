@@ -1,0 +1,40 @@
+# Pulls the train GTFS from LTA DataMall every day and commits schedule.json when it changed.
+# Needs repo secret LTA_ACCOUNT_KEY (your DataMall AccountKey).
+name: Update schedule
+on:
+  schedule:
+    - cron: "0 19 * * *" # 03:00 Singapore time
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: update-schedule
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Download GTFS from DataMall
+        env:
+          KEY: ${{ secrets.LTA_ACCOUNT_KEY }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::Add the repo secret LTA_ACCOUNT_KEY (your DataMall AccountKey)"; exit 1; }
+          curl -sSf --retry 3 -H "AccountKey: $KEY" -H "accept: application/json" \
+            https://datamall2.mytransport.sg/ltaodataservice/GTFSScheduleTrain -o "$RUNNER_TEMP/link.json"
+          # the Link is a presigned S3 URL that expires after 15 minutes, so fetch it straight away
+          LINK=$(node -e 'const j=require(process.argv[1]),v=j.value;const l=(Array.isArray(v)?v[0]:v||j)?.Link;if(!l)throw new Error("no Link in "+JSON.stringify(j));console.log(l)' "$RUNNER_TEMP/link.json")
+          curl -sSf --retry 3 "$LINK" -o "$RUNNER_TEMP/gtfs.zip"
+          unzip -o -q "$RUNNER_TEMP/gtfs.zip" -d "$RUNNER_TEMP/gtfs"
+      - name: Build and check
+        run: |
+          node tools/build.js "$RUNNER_TEMP/gtfs" schedule.json
+          node test-days.js
+      - name: Commit if changed
+        run: |
+          git diff --quiet schedule.json && { echo "No timetable change"; exit 0; }
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update timetable from DataMall" schedule.json
+          git push
