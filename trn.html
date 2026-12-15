@@ -68,8 +68,8 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.3 "Plus Jakarta 
 .s.at{color:var(--lc);font-weight:700}.s.at time{color:var(--lc)}
 .more{display:block;width:100%;margin-top:18px;height:48px;border:0;border-radius:24px;background:var(--lc);color:var(--on-lc,#fff);font:inherit;font-weight:700}
 #scrim{position:fixed;inset:0;background:#12141c;opacity:0;pointer-events:none;z-index:2}body.open #scrim{pointer-events:auto}
-/* open: wheel (z3) and tabs (z4) sit above the scrim; the wheel's empty area passes taps through to it */
-body.open .wheel{pointer-events:none}body.open .strip button{pointer-events:auto}
+/* open: wheel (z3) and tabs (z4) sit above the scrim; the strip keeps its own touches so a swipe anywhere on it scrolls, and its onclick closes the sheet on an empty tap */
+body.open .wheel{pointer-events:none}body.open .strip{pointer-events:auto}
 #sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-radius:18px 18px 0 0;z-index:6;transform:translateY(105%);display:flex;flex-direction:column}
 #grab{touch-action:none;padding:8px 20px 6px;text-align:center;cursor:grab}
 #grab i{display:block;width:52px;height:6px;border-radius:3px;background:var(--mute);opacity:.5;margin:0 auto 10px}
@@ -100,7 +100,7 @@ h1,.logo,#grab h2{font-weight:800;letter-spacing:-.03em}
 .ph time{font-size:13px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;grid-row:span 2}
 .ph b{font-size:14px;font-weight:800;color:var(--ink)}
 .ph em{font-style:normal;font-size:12px;font-weight:800;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--lc);color:var(--on-lc,#fff);vertical-align:1px}
-.ph{height:56px;transition:height .3s cubic-bezier(.2,.8,.2,1);overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;margin:0}.ph::-webkit-scrollbar{display:none}
+.ph{height:56px;touch-action:pan-y;transition:height .3s cubic-bezier(.2,.8,.2,1);overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;margin:0}.ph::-webkit-scrollbar{display:none}
 .ph.x{scroll-snap-type:none}.phc{display:block;width:100%;border:0;background:none;font-family:inherit;cursor:pointer;margin:4px 0 6px;text-align:center;font-size:12px;font-weight:700;color:var(--mute)}
 .ph small{font-size:12px;font-weight:600;color:var(--mute)}
 .rr.lt{color:var(--lc);font-weight:800}
@@ -338,17 +338,20 @@ function sheet(open, dy = 0, drag = false) {
   sc.style.transition = drag ? "none" : "opacity .4s"; sc.style.opacity = drag ? .36 * a : open ? .12 : 0;
   if (open && !drag) { const at = $("body").querySelector(".at"); if (at) midStop(at); }
 }
-{ let y0 = null, dy = 0; const h = $("grab");
+{ let y0 = null, dy = 0, x0 = 0, side = null; const h = $("grab"); // side: null until the drag picks an axis; a sideways drag scrolls the stops below
   let sc = null; const pc = e => { try { h.setPointerCapture(e.pointerId); } catch (_) {} };
-  h.onpointerdown = e => { act = Date.now(); if (e.target.closest("button")) return; const l = e.target.closest(".ph"); if (l) { sc = [l, e.clientY]; pc(e); return; } y0 = e.clientY; dy = 0; pc(e); };
-  h.onpointermove = e => { act = Date.now(); if (sc) { sc[0].scrollTop += sc[1] - e.clientY; sc[1] = e.clientY; return; } if (y0 == null) return; dy = e.clientY - y0; if (dy > 0) sheet(true, dy, true); };
-  h.onpointerup = () => { if (sc) { sc = null; return; } if (y0 == null) return; y0 = null; sheet(dy < 90); };
+  h.onpointerdown = e => { act = Date.now(); x0 = e.clientX; side = null; if (e.target.closest("button")) return; const l = e.target.closest(".ph"); if (l) { sc = [l, e.clientY, e.clientY]; pc(e); return; } y0 = e.clientY; dy = 0; pc(e); };
+  h.onpointermove = e => { act = Date.now(); if (!sc && y0 == null) return;
+    if (side == null) { const ax = Math.abs(e.clientX - x0), ay = Math.abs(e.clientY - (sc ? sc[2] : y0)); if (Math.max(ax, ay) < 6) return; side = ax > ay; }
+    if (side) { $("body").scrollLeft += x0 - e.clientX; x0 = e.clientX; return; }
+    if (sc) { sc[0].scrollTop += sc[1] - e.clientY; sc[1] = e.clientY; return; } dy = e.clientY - y0; if (dy > 0) sheet(true, dy, true); };
+  h.onpointerup = h.onpointercancel = () => { if (sc) { sc = null; return; } if (y0 == null) return; y0 = null; if (!side) sheet(dy < 90); };
   new ResizeObserver(() => document.body.style.setProperty("--sh", $("sheet").offsetHeight + "px")).observe($("sheet"), {box: "border-box"});
   $("scrim").onclick = () => sheet(false); }
 // mouse wheel / trackpad: vertical wheel scrolls the horizontal strip and the stops
 for (const el of [$("strip"), $("body")]) el.addEventListener("wheel", e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); el.scrollBy({left: e.deltaY, behavior: "auto"}); }, {passive: false});
 $("strip").onscroll =() => { act = Date.now(); requestAnimationFrame(() => upd(true)); };
-$("strip").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+$("strip").onclick = e => { const b = e.target.closest("button"); if (!b) return sheet(false);
   if (+b.dataset.i === cur) sheet(true); else b.scrollIntoView({behavior: "smooth", inline: "center", block: "nearest"}); };
 $("tabs").onclick = e => { const b = e.target.closest("button"), sp = $("strip"); if (!b) return;
   if (document.body.classList.contains("open")) sheet(false); // a tab-driven scroll must not pop the sheet
