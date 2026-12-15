@@ -108,7 +108,7 @@ h1,.logo,#grab h2{font-weight:800;letter-spacing:-.03em}
 #grab .p{background:color-mix(in srgb,var(--lc) 18%,transparent);color:var(--lc)}
 .s{padding:0;gap:12px;align-items:stretch}.s::before{content:"";order:1;width:12px;flex:none;opacity:.5;background:radial-gradient(circle,var(--lc) 4.5px,transparent 5.5px) center/12px 12px no-repeat,linear-gradient(var(--lc),var(--lc)) center/2px 100% no-repeat}
 .s time{order:0;padding:10px 0}.s>:last-child{order:2;padding:10px 0}.s.at::before{opacity:1}.s.past{opacity:.45}.cap{height:26px;width:auto;flex:none;vertical-align:middle}.s .cap{height:22px;margin-right:10px}
-/* additions: floating pill, step dots, tabs, progress bar, shimmer, step transition */
+/* additions: floating pill, step dots, tabs, progress bar, step transition */
 #cfg{flex:none;margin:14px 16px 0;height:auto;border-radius:28px;padding:14px 18px;gap:14px;box-shadow:0 0 0 1px var(--fill)}
 #cfg .cap{height:34px}
 #cfg b{display:block;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.03em;color:var(--lc);overflow:hidden;text-overflow:ellipsis}
@@ -350,7 +350,7 @@ const flt = () => { const q = $("sq").value.trim().toLowerCase(); for (const b o
   $("stl").classList.toggle("none", ![...$("stl").children].some(b => b.style.display !== "none")); };
 $("sq").oninput = flt;
 // silent (automatic) calls never override a station the user picked by hand; the Nearest button does
-function locate(silent) { const b = $("loc"), n = ++gen; if (silent && (st.man || step === 2)) return; if (!navigator.geolocation) { if (!silent) b.textContent = "No location"; else setStat("fail"); return; }
+function locate(silent) { if (silent && (st.man || step === 2)) return; const b = $("loc"), n = ++gen; if (!navigator.geolocation) { if (!silent) b.textContent = "No location"; else setStat("fail"); return; }
   if (!silent) b.textContent = "Locating…"; else setStat("pending");
   navigator.geolocation.getCurrentPosition(p => { if (!silent) b.textContent = "📍 Nearest"; if (n !== gen) return; let best, d0 = 1e9; for (const x of $("stl").children) { const q = N.pos && N.pos[x.dataset.s]; if (!q) continue; const d = (q[0] - p.coords.latitude) ** 2 + ((q[1] - p.coords.longitude) * .9997) ** 2; if (d < d0) { d0 = d; best = x.dataset.s; } }
     if (!best) { if (silent) setStat("fail"); return; }
