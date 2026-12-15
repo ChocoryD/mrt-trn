@@ -21,6 +21,7 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.3 "Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding:env(safe-area-inset-top) 0 0}
 .top{display:flex;justify-content:space-between;padding:14px 16px 10px}
 .top button{width:46px;height:46px;border-radius:50%;border:0;background:var(--c);color:#fff;font:inherit;font-weight:800;font-size:15px;opacity:.35;transition:opacity .15s,transform .15s}
+#lr button{opacity:.6}#lr .on{opacity:1}
 .top .on{opacity:1;transform:scale(1.1)}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;margin:0 16px 8px}
 .seg button{flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:8px 4px;border-radius:8px}
@@ -113,8 +114,6 @@ h1,.logo,#grab h2{font-weight:800;letter-spacing:-.03em}
 #cfg .cap{height:34px}
 #cfg b{display:block;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.03em;color:var(--lc);overflow:hidden;text-overflow:ellipsis}
 #cfg small{font-size:16px;font-weight:600;color:var(--ink);margin-top:4px}
-#cfg u{display:inline-block;text-decoration:none;margin-top:8px;background:color-mix(in srgb,var(--lc) 18%,transparent);color:var(--lc);border-radius:99px;padding:3px 12px;font-size:13px;font-weight:600;position:relative}
-#cfg u::after{content:"";position:absolute;inset:-10px -6px}
 #cfg i{display:block;font-style:normal;font-size:12px;font-weight:600;color:var(--mute);margin-top:6px}#cfg i:empty{display:none}
 #body{scrollbar-width:thin;scrollbar-color:var(--fill) transparent}
 #cfg:active{transform:scale(.98)}
@@ -159,10 +158,11 @@ body.open .wheel .strip{transform:translateY(calc((16px + env(safe-area-inset-bo
 <div id="start" data-step="0">
   <div class="stp s0"><div class="logo">TRN</div><p>MRT run tracker</p><div class="spin"></div><p id="ld" aria-live="polite"></p></div>
   <div class="stp s1"><h1>Select line</h1><div class="top" id="ln"></div></div>
-  <div class="stp s2"><button class="back" data-back="1">‹ Line</button><h1>Select station</h1><div style="display:flex;gap:8px;margin:0 16px 10px"><input id="sq" placeholder="Search station or code" autocomplete="off" style="flex:1;min-width:0;height:44px;border:0;border-radius:22px;padding:0 16px;background:var(--card);color:var(--ink);font:inherit"><button class="more" id="loc" style="margin:0;flex:none;width:auto;padding:0 14px;white-space:nowrap">📍 Nearest</button></div><button class="more" id="srt" style="margin:0 16px 10px;width:auto"></button><div class="stl" id="stl"></div></div>
+  <div class="stp s2"><button class="back" data-back>‹ Back</button><h1>Select station</h1><div style="display:flex;gap:8px;margin:0 16px 10px"><input id="sq" placeholder="Search station or code" autocomplete="off" style="flex:1;min-width:0;height:44px;border:0;border-radius:22px;padding:0 16px;background:var(--card);color:var(--ink);font:inherit"><button class="more" id="loc" style="margin:0;flex:none;width:auto;padding:0 14px;white-space:nowrap">📍 Nearest</button></div><button class="more" id="srt" style="margin:0 16px 10px;width:auto"></button><div class="stl" id="stl"></div></div>
   <div class="dots" id="dots"><b></b><b></b></div>
 </div>
-<button id="cfg" aria-label="Change line or station"></button>
+<div class="top" id="lr" role="group" aria-label="Line"></div>
+<button id="cfg" aria-label="Change station"></button>
 <div class="row"><input id="q" inputmode="numeric" autocomplete="off" placeholder="Jump to run no." aria-label="Jump to run number"><button id="flip" aria-label="Switch direction"></button></div>
 <div class="tabs" id="tabs"><i></i><button data-t="-1">Upcoming</button><button data-t="0">Now</button><button data-t="1">Passed</button></div>
 <div id="note"></div>
@@ -227,17 +227,18 @@ function render() {
   document.documentElement.style.setProperty("--lc", col(st.line)); document.documentElement.style.setProperty("--on-lc", st.line === "CCL" ? "#000" : "#fff"); // white on CCL orange is ~2:1
   const e = ends(st.line), dirs = Object.keys(e).sort(); st.dir = dirs.includes(String(st.dir)) ? +st.dir : +dirs[0];
   $("ln").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" style="--c:${col(l)}"><img src="caplets/lines/${l}.svg" alt="${l}" onerror="this.remove()"><span>${LN[l] || N.lines?.[l] || l}</span></button>`).join("");
+  $("lr").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" aria-pressed="${l === st.line}" aria-label="${LN[l] || N.lines?.[l] || l}" style="--c:${col(l)}${l === "CCL" ? ";color:#000" : ""}">${l}</button>`).join("");
   $("flip").innerHTML = `⇄ <span>${dlab(st.line, st.dir, e[st.dir][0])}</span>`; $("flip").hidden = dirs.length < 2;
   const trips = S.trips.filter(t => t.line === st.line && t.dir === st.dir), long = trips.reduce((a, t) => t.stops.length > a.stops.length ? t : a, trips[0]);
   // route order from the longest trip; stops only other trips serve go in after the stop before them; a trip sharing no stop (the CG shuttle) goes at the end
   const codes = long.stops.map(x => x[0]);
   for (const t of trips) { let p = t.stops.some(([c]) => codes.includes(c)) ? -1 : codes.length - 1; for (const [c] of t.stops) { const j = codes.indexOf(c); if (j >= 0) p = j; else codes.splice(++p, 0, c); } }
-  if (!codes.includes(st.stn)) { st.stn = codes.find(c => nm(c) === nm(st.stn)) || codes[codes.length >> 1]; st.man = 0; }
+  if (!codes.includes(st.stn)) { st.stn = codes.find(c => nm(c) === nm(st.stn)) || codes.find(c => c === st.last?.[st.line]) || codes[codes.length >> 1]; st.man = 0; }
   const cn = c => c.replace(/\d+$/, "") + (c.match(/\d+$/)||[""])[0].padStart(3, "0");
   setTimeout(flt);
   $("srt").textContent = byCode ? "Sorted by code · tap for route order" : "Sorted by route · tap for code";
   $("stl").innerHTML = (byCode ? [...codes].sort((a, b) => cn(a) < cn(b) ? -1 : 1) : codes).map(c => `<button data-s="${c}" class="${c === st.stn ? "on" : ""}">${cap(c)}${nm(c)}</button>`).join("");
-  $("cfg").innerHTML = `${cap(st.stn)}<span><b>${nm(st.stn)}</b><small>${st.line === "CCL" ? dlab(st.line, st.dir) : nm(long.stops[0][0]) + " → " + nm(long.stops.at(-1)[0])}</small><u>${LN[st.line] || N.lines?.[st.line] || st.line}</u><i id="cs">${SM[stat] || ""}</i></span><em>⌄</em>`;
+  $("cfg").innerHTML = `${cap(st.stn)}<span><b>${nm(st.stn)}</b><small>${st.line === "CCL" ? dlab(st.line, st.dir) : nm(long.stops[0][0]) + " → " + nm(long.stops.at(-1)[0])}</small><i id="cs">${SM[stat] || ""}</i></span><em>⌄</em>`;
   [...$("dots").children].forEach((d, i) => d.classList.toggle("on", i + 1 === step));
   $("start").dataset.step = step;$("start").classList.toggle("hide", step === "app");
   const ds = days(), secs = ds[0].now, occ = [];
@@ -343,8 +344,8 @@ $("tabs").onclick = e => { const b = e.target.closest("button"), sp = $("strip")
   if (pin) { pin = null; render(); } // pinned far-away run: re-centre on now first
   if (sp._now < 0) return;
   const t = sp.children[Math.min(Math.max(sp._now + +b.dataset.t, 0), sp.children.length - 1)]; if (t) t.scrollIntoView({behavior: "smooth", inline: "center", block: "nearest"}); };
-$("ln").onclick = e => { const l = e.target.closest("button")?.dataset.l; if (l) { st.line = l; pin = null; st.man = 0; st.ok = 1; step = "app"; $("sq").value = ""; render(); locate(true); } };
-$("stl").onclick = e => { const b = e.target.closest("button"); if (b) { st.stn = b.dataset.s; st.man = st.ok = 1; pin = null; gen++; stat = ""; step = "app"; render(); } };
+$("ln").onclick = $("lr").onclick = e => { const l = e.target.closest("button")?.dataset.l; if (l) { st.line = l; pin = null; st.man = 0; st.ok = 1; step = "app"; $("sq").value = ""; render(); locate(true); } };
+$("stl").onclick = e => { const b = e.target.closest("button"); if (b) { st.stn = b.dataset.s; (st.last ||= {})[st.line] = st.stn; st.man = st.ok = 1; pin = null; gen++; stat = ""; step = "app"; render(); } };
 $("flip").onclick = () => { const ds = Object.keys(ends(st.line)).sort(); st.dir = +ds[(ds.indexOf(String(st.dir)) + 1) % ds.length]; pin = null; render(); };
 const flt = () => { const q = $("sq").value.trim().toLowerCase(); for (const b of $("stl").children) b.style.display = !q || (b.textContent + b.dataset.s).toLowerCase().includes(q) ? "" : "none";
   $("stl").classList.toggle("none", ![...$("stl").children].some(b => b.style.display !== "none")); };
@@ -362,8 +363,8 @@ document.addEventListener("keydown", e => { if (e.key !== "Escape") return;
   if (document.body.classList.contains("open")) sheet(false); else if (step !== "app" && st.ok) { step = "app"; render(); } });
 document.addEventListener("visibilitychange", () => { if (!document.hidden) locate(true); });
 $("srt").onclick = () => { byCode = !byCode; render(); };
-$("cfg").onclick = e => { gen++; stat = ""; step = e.target.closest("u") ? 1 : 2; $("sq").value = ""; render(); if (step === 2) { const b = $("stl").querySelector(".on"); if (b) $("stl").scrollTop = b.offsetTop - 160; } };
-$("start").addEventListener("click", e => { const b = e.target.closest("[data-back]"); if (b) { step = +b.dataset.back; render(); } });
+$("cfg").onclick = () => { gen++; stat = ""; step = 2; $("sq").value = ""; render(); const b = $("stl").querySelector(".on"); if (b) $("stl").scrollTop = b.offsetTop - 160; };
+$("start").addEventListener("click", e => { const b = e.target.closest("[data-back]"); if (b) { step = "app"; render(); } });
 $("q").oninput = () => { const q = $("q").value.trim().replace(/^0+(?=\d)/, "").toUpperCase(); if (!S) return; if (!q) { $("q").style.outline = ""; return; }
   const ds = days(), c = []; // every pass of this run at the station in the days shown; jump to the next one, else the latest
   for (const t of S.trips) if (t.line === st.line && t.dir != null && String(t.trn).toUpperCase() === q) { const i = t.stops.findIndex(x => x[0] === st.stn); if (i >= 0) for (const d of ds) if (d.act.has(t.service)) c.push({id: t.id + "|" + d.k, at: t.stops[i][2] - 86400 * d.k, dir: t.dir}); }
