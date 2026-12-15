@@ -21,7 +21,6 @@ html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.3 "Plus Jakarta Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;height:100dvh;overflow:hidden;padding:env(safe-area-inset-top) 0 0}
 .top{display:flex;justify-content:space-between;padding:14px 16px 10px}
 .top button{width:46px;height:46px;border-radius:50%;border:0;background:var(--c);color:#fff;font:inherit;font-weight:800;font-size:15px;opacity:.35;transition:opacity .15s,transform .15s}
-#lr button{opacity:.6}#lr .on{opacity:1}
 .top .on{opacity:1;transform:scale(1.1)}
 .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px;margin:0 16px 8px}
 .seg button{flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:14px;font-weight:600;padding:8px 4px;border-radius:8px}
@@ -112,8 +111,12 @@ h1,.logo,#grab h2{font-weight:800;letter-spacing:-.03em}
 /* additions: floating pill, step dots, tabs, progress bar, step transition */
 #cfg{flex:none;margin:14px 16px 0;height:auto;border-radius:28px;padding:14px 18px;gap:14px;box-shadow:0 0 0 1px var(--fill)}
 #cfg .cap{height:34px}
-#cfg b{display:block;font-size:30px;line-height:1.05;font-weight:800;letter-spacing:-.03em;color:var(--lc);overflow:hidden;text-overflow:ellipsis}
-#cfg small{font-size:16px;font-weight:600;color:var(--ink);margin-top:4px}
+#lr{display:flex;margin:0 16px calc(12px + env(safe-area-inset-bottom));padding:3px;border-radius:99px;background:var(--card);box-shadow:0 0 0 1px var(--fill)}
+#lr button{flex:1;min-width:0;height:44px;border:0;border-radius:99px;background:none;color:var(--mute);font:inherit;font-size:14px;font-weight:700;padding:0}
+#lr button::after{content:"";display:block;width:14px;height:3px;border-radius:9px;margin:3px auto 0;background:var(--c)}
+#lr .on{background:var(--lc);color:var(--on-lc)}#lr .on::after{background:currentColor;opacity:.7}
+#cfg b{display:block;font-size:24px;line-height:1.3;font-weight:800;letter-spacing:-.03em;color:var(--lc);overflow:hidden;text-overflow:ellipsis}
+#cfg small{font-size:13px;font-weight:600;color:var(--ink);overflow:hidden;text-overflow:ellipsis}
 #cfg i{display:block;font-style:normal;font-size:12px;font-weight:600;color:var(--mute);margin-top:6px}#cfg i:empty{display:none}
 #body{scrollbar-width:thin;scrollbar-color:var(--fill) transparent}
 #cfg:active{transform:scale(.98)}
@@ -133,10 +136,10 @@ h1,.logo,#grab h2{font-weight:800;letter-spacing:-.03em}
 .stp{animation:stp .4s cubic-bezier(.215,.61,.355,1)}@keyframes stp{from{opacity:0;transform:translateX(24px)}}
 .prog{height:6px;border-radius:99px;background:var(--fill);margin:12px 0 2px;overflow:hidden}.prog i{display:block;height:100%;border-radius:99px;background:var(--lc);transition:width .4s}
 .cnt{font-size:12px;color:var(--mute);font-weight:600}
-.wheel{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;margin-top:0;padding-bottom:calc(16px + env(safe-area-inset-bottom))}
+.wheel{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;margin-top:0;padding-bottom:16px}
 .wheel .strip{flex:1;min-height:0;align-items:center;transition:transform .4s cubic-bezier(.215,.61,.355,1)}
 /* sheet open: lift the wheel to the middle of the space above it (transform only, so no relayout mid-scroll) */
-body.open .wheel .strip{transform:translateY(calc((16px + env(safe-area-inset-bottom) - 42dvh) / 2))}
+body.open .wheel .strip{transform:translateY(calc((78px + env(safe-area-inset-bottom) - 42dvh) / 2))}
 #sheet{bottom:0}
 /* setup screens */
 .stp{width:100%;max-width:520px;margin:0 auto}
@@ -161,12 +164,12 @@ body.open .wheel .strip{transform:translateY(calc((16px + env(safe-area-inset-bo
   <div class="stp s2"><button class="back" data-back>‹ Back</button><h1>Select station</h1><div style="display:flex;gap:8px;margin:0 16px 10px"><input id="sq" placeholder="Search station or code" autocomplete="off" style="flex:1;min-width:0;height:44px;border:0;border-radius:22px;padding:0 16px;background:var(--card);color:var(--ink);font:inherit"><button class="more" id="loc" style="margin:0;flex:none;width:auto;padding:0 14px;white-space:nowrap">📍 Nearest</button></div><button class="more" id="srt" style="margin:0 16px 10px;width:auto"></button><div class="stl" id="stl"></div></div>
   <div class="dots" id="dots"><b></b><b></b></div>
 </div>
-<div class="top" id="lr" role="group" aria-label="Line"></div>
 <button id="cfg" aria-label="Change station"></button>
 <div class="row"><input id="q" inputmode="numeric" autocomplete="off" placeholder="Jump to run no." aria-label="Jump to run number"><button id="flip" aria-label="Switch direction"></button></div>
 <div class="tabs" id="tabs"><i></i><button data-t="-1">Upcoming</button><button data-t="0">Now</button><button data-t="1">Passed</button></div>
 <div id="note"></div>
 <div class="wheel"><div class="strip" id="strip"></div></div>
+<div id="lr" role="group" aria-label="Line"></div>
 <div id="scrim"></div>
 <div id="sheet"><div id="grab"><i></i><b id="ttl"></b></div><div id="body"></div></div>
 <script>
@@ -227,7 +230,7 @@ function render() {
   document.documentElement.style.setProperty("--lc", col(st.line)); document.documentElement.style.setProperty("--on-lc", st.line === "CCL" ? "#000" : "#fff"); // white on CCL orange is ~2:1
   const e = ends(st.line), dirs = Object.keys(e).sort(); st.dir = dirs.includes(String(st.dir)) ? +st.dir : +dirs[0];
   $("ln").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" style="--c:${col(l)}"><img src="caplets/lines/${l}.svg" alt="${l}" onerror="this.remove()"><span>${LN[l] || N.lines?.[l] || l}</span></button>`).join("");
-  $("lr").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" aria-pressed="${l === st.line}" aria-label="${LN[l] || N.lines?.[l] || l}" style="--c:${col(l)}${l === "CCL" ? ";color:#000" : ""}">${l}</button>`).join("");
+  $("lr").innerHTML = LINES.map(l => `<button data-l="${l}" class="${l === st.line ? "on" : ""}" aria-pressed="${l === st.line}" aria-label="${LN[l] || N.lines?.[l] || l}" style="--c:${col(l)}">${l}</button>`).join("");
   $("flip").innerHTML = `⇄ <span>${dlab(st.line, st.dir, e[st.dir][0])}</span>`; $("flip").hidden = dirs.length < 2;
   const trips = S.trips.filter(t => t.line === st.line && t.dir === st.dir), long = trips.reduce((a, t) => t.stops.length > a.stops.length ? t : a, trips[0]);
   // route order from the longest trip; stops only other trips serve go in after the stop before them; a trip sharing no stop (the CG shuttle) goes at the end
