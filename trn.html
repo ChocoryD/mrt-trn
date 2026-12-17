@@ -401,10 +401,11 @@ async function get(u, prog) {
   return JSON.parse(await new Blob(parts).text());
 }
 const mb = n => (n / 1048576).toFixed(1);
-// back in the app: if schedule.json changed on the server, load it and redraw without a manual reload
-document.addEventListener("visibilitychange", async () => { if (document.hidden || !S) return;
+// back in the app, and every 5 minutes while it is open: if schedule.json changed on the server, load it and redraw without a manual reload
+async function check() { if (document.hidden || !S) return;
   try { const r = await fetch("schedule.json", {method: "HEAD", cache: "no-store"}), v = r.headers.get("etag") || r.headers.get("last-modified") || "";
-    if (!r.ok || !v || v === ver) return; S = await get("schedule.json"); RUN = {}; LAST = {}; lines(); pin = null; render(); } catch (e) {} });
+    if (!r.ok || !v || v === ver) return; S = await get("schedule.json"); RUN = {}; LAST = {}; lines(); pin = null; render(); } catch (e) {} }
+document.addEventListener("visibilitychange", check); setInterval(check, 3e5);
 (async () => {
   try { [S, N] = await Promise.all([get("schedule.json", (n, t) => $("ld").textContent = `Loading timetable… ${mb(n)}${t ? " / " + mb(t) : ""} MB`), get("names.json")]); lines(); }
   catch (e) { $("start").innerHTML = `<p class="empty">Couldn't load data (${e.message}).</p><button class="more" style="margin:0 16px;width:auto" onclick="location.reload()">Retry</button>`; return; }
