@@ -196,6 +196,8 @@ function active(ds, dow) {
   for (const [id, d, t] of S.exceptions) if (d === ds) t === 1 ? a.add(id) : a.delete(id);
   return a;
 }
+// one-off timetable: named SPECIAL, or valid for two weeks at most (LTA's event ones have names like SERVICE_WD_CCL_BTS)
+function special(id) { const t = s => Date.UTC(s.slice(0, 4), s.slice(4, 6) - 1, s.slice(6)), v = S.services[id]; return /SPECIAL/.test(id) || t(v.end) - t(v.start) < 14 * 864e5; }
 function days() {
   stale = false;
   const p = sgt(), day = Date.UTC(p.year, p.month - 1, p.day), secs = p.hour * 3600 + p.minute * 60 + +p.second;
@@ -258,7 +260,7 @@ function render() {
   for (const {k, act} of ds) for (const t of trips) if (act.has(t.service)) { const i = t.stops.findIndex(x => x[0] === st.stn); if (i >= 0) occ.push({t, at: t.stops[i][2] - 86400 * k, i, id: t.id + "|" + k}); }
   // label also names yesterday's service while its after-midnight runs are still to come
   const sv = new Set(trips.map(t => t.service)), tt = [...new Set([...ds[0].act].filter(id => sv.has(id)).concat(occ.filter(o => o.id.endsWith("|1") && o.at > secs).map(o => o.t.service)))], TT = {WD: "Weekday", WE: "Saturday", PH: "Sunday / public holiday"};
-  $("note").textContent = ([...new Set(tt.map(id => TT[id.split("_")[1]] || id.replace(/^SERVICE_|_CCL/g, "").replaceAll("_", " ")))].join(" + ") || "No service") + " timetable" + (tt.some(id => /SPECIAL/.test(id)) ? " · special runs" : "") + (stale ? " · may be out of date" : "");
+  $("note").textContent = ([...new Set(tt.map(id => TT[id.split("_")[1]] || id.replace(/^SERVICE_|_CCL/g, "").replaceAll("_", " ")))].join(" + ") || "No service") + " timetable" + (tt.some(special) ? " · special runs" : "") + (stale ? " · may be out of date" : "");
   occ.sort((a, b) => a.at - b.at);
   let c = pin ? occ.findIndex(o => o.id === pin) : -1;
   const nx = Math.max(0, occ.findIndex(o => o.at > secs) < 0 ? occ.length - 1 : occ.findIndex(o => o.at > secs));

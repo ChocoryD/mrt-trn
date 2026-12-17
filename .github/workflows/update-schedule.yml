@@ -1,9 +1,9 @@
-# Pulls the train GTFS from LTA DataMall every day and merges a PR with schedule.json and names.json (new stations) when they changed.
+# Pulls the train GTFS from LTA DataMall every hour and merges a PR with schedule.json and names.json (new stations) when they changed.
 # Needs repo secret LTA_ACCOUNT_KEY (your DataMall AccountKey).
 name: Update schedule
 on:
   schedule:
-    - cron: "0 19 * * *" # 03:00 Singapore time
+    - cron: "17 * * * *" # hourly: LTA can publish an event timetable on the day itself; GitHub may start runs late
   workflow_dispatch:
 permissions:
   contents: write
@@ -47,5 +47,5 @@ jobs:
           git push -f origin $B
           # a PR left open by an earlier failed run is reused
           gh pr view $B --json state -q .state 2>/dev/null | grep -q OPEN ||
-            gh pr create --base main --head $B --title "Update timetable from DataMall" --body "Daily DataMall GTFS update."
+            gh pr create --base main --head $B --title "Update timetable from DataMall" --body "Automatic DataMall GTFS update."
           gh pr merge $B --squash --delete-branch

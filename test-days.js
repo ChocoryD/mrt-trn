@@ -23,4 +23,8 @@ for (let n = 1; n <= 7; n++) {
   for (const id of a) assert.strictEqual(S.services[id].end, last, `${ds} ${id} ended early but came back`);
 }
 assert(stale, "dates past the data end must be flagged stale");
+// event timetables are marked special, normal ones are not
+const special = eval("(" + html.match(/function special\(id\) \{.*\}/)[0] + ")");
+S.services = {SERVICE_WD_CCL: {start: "20260101", end: "20271231"}, SERVICE_WD_CCL_BTS: {start: "20261217", end: "20261222"}, SERVICE_WE_X: {start: "20261231", end: "20270101"}, SERVICE_SPECIAL: {start: "20260101", end: "20271231"}};
+assert.deepStrictEqual(Object.keys(S.services).filter(special), ["SERVICE_WD_CCL_BTS", "SERVICE_WE_X", "SERVICE_SPECIAL"]);
 console.log("ok");
