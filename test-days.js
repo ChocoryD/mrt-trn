@@ -27,4 +27,5 @@ assert(stale, "dates past the data end must be flagged stale");
 const special = eval("(" + html.match(/function special\(id\) \{.*\}/)[0] + ")");
 S.services = {SERVICE_WD_CCL: {start: "20260101", end: "20271231"}, SERVICE_WD_CCL_BTS: {start: "20261217", end: "20261222"}, SERVICE_WE_X: {start: "20261231", end: "20270101"}, SERVICE_SPECIAL: {start: "20260101", end: "20271231"}};
 assert.deepStrictEqual(Object.keys(S.services).filter(special), ["SERVICE_WD_CCL_BTS", "SERVICE_WE_X", "SERVICE_SPECIAL"]);
+assert(special("DATES_ONLY")); // only in calendar_dates.txt, so it has no services entry
 console.log("ok");

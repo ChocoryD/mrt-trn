@@ -196,8 +196,8 @@ function active(ds, dow) {
   for (const [id, d, t] of S.exceptions) if (d === ds) t === 1 ? a.add(id) : a.delete(id);
   return a;
 }
-// one-off timetable: named SPECIAL, or valid for two weeks at most (LTA's event ones have names like SERVICE_WD_CCL_BTS)
-function special(id) { const t = s => Date.UTC(s.slice(0, 4), s.slice(4, 6) - 1, s.slice(6)), v = S.services[id]; return /SPECIAL/.test(id) || t(v.end) - t(v.start) < 14 * 864e5; }
+// one-off timetable: named SPECIAL, or valid for two weeks at most, or listed by date only (LTA's event ones have names like SERVICE_WD_CCL_BTS)
+function special(id) { const t = s => Date.UTC(s.slice(0, 4), s.slice(4, 6) - 1, s.slice(6)), v = S.services[id]; return !v || /SPECIAL/.test(id) || t(v.end) - t(v.start) < 14 * 864e5; }
 function days() {
   stale = false;
   const p = sgt(), day = Date.UTC(p.year, p.month - 1, p.day), secs = p.hour * 3600 + p.minute * 60 + +p.second;
