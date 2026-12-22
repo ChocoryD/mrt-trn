@@ -72,15 +72,15 @@ body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.3 "Plus Jakarta 
 body.open .wheel{pointer-events:none}body.open .strip{pointer-events:auto}
 #sheet{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-radius:18px 18px 0 0;z-index:6;transform:translateY(105%);display:flex;flex-direction:column}
 #grab{touch-action:none;padding:8px 20px 6px;text-align:center;cursor:grab}
-#grab i{display:block;width:52px;height:6px;border-radius:3px;background:var(--mute);opacity:.5;margin:0 auto 10px}
-#grab{text-align:left}#grab i{margin:0 auto 8px}
+#grab>i{display:block;width:52px;height:6px;border-radius:3px;background:var(--mute);opacity:.5;margin:0 auto 10px}
+#grab{text-align:left}#grab>i{margin:0 auto 8px}
 #grab h2{margin:0;font-size:34px;line-height:1;color:var(--lc)}
-#grab .r{font-size:15px;font-weight:600;margin:0 0 6px}
+#inf .r{font-size:15px;font-weight:600;margin:0 0 6px}
 #grab .p{margin-left:auto;letter-spacing:0;background:var(--fill);border-radius:99px;padding:4px 12px;font-size:14px;font-weight:600}
 body{max-width:520px;margin:0 auto}
 #sheet{max-width:520px;margin:0 auto}
 .hint{margin-top:28px}
-#body{display:flex;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;padding:4px 12px calc(12px + env(safe-area-inset-bottom))}
+#body{display:flex;overflow-x:auto;overscroll-behavior:contain;touch-action:pan-x;padding:4px 12px 0;position:relative}
 .empty{color:var(--mute);text-align:center;padding:30px}
 /* restyle: tinted surfaces, big radii, line-coloured glow, timeline stops (ideas from ui.watermelon.sh auth-01) */
 :root{--card:#232326;--bg:#0b0b0d}
@@ -95,13 +95,19 @@ h1,.logo,#grab h2{font-weight:800;letter-spacing:-.03em}
 #grab h2{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
 .rt{font-size:14px;font-weight:800;letter-spacing:.02em;border-radius:99px;padding:4px 12px;color:var(--on-lc,#fff);background:var(--lc)}
 .rt.kS,.rt.kP{background:var(--fill);color:var(--ink)}
-.ph div{display:grid;grid-template-columns:96px 1fr;gap:2px 10px;align-items:baseline;align-content:center;height:56px;box-sizing:border-box;scroll-snap-align:start;padding:0 12px;border-radius:12px;background:var(--fill);border-left:4px solid var(--mute)}
+.ph div{display:grid;grid-template-columns:96px 1fr;gap:2px 10px;align-items:baseline;align-content:center;min-height:48px;padding:6px 12px;border-radius:12px;background:var(--fill);border-left:4px solid var(--mute)}
 .ph div.on{border-left-color:var(--lc);background:color-mix(in srgb,var(--lc) 18%,var(--fill))}.ph div.on b{color:var(--lc)}
 .ph time{font-size:13px;font-weight:700;color:var(--mute);font-variant-numeric:tabular-nums;grid-row:span 2}
 .ph b{font-size:14px;font-weight:800;color:var(--ink)}
 .ph em{font-style:normal;font-size:12px;font-weight:800;margin-left:8px;padding:2px 8px;border-radius:99px;background:var(--lc);color:var(--on-lc,#fff);vertical-align:1px}
-.ph{height:56px;touch-action:pan-y;transition:height .3s cubic-bezier(.2,.8,.2,1);overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none;margin:0}.ph::-webkit-scrollbar{display:none}
-.ph.x{scroll-snap-type:none}.phc{display:block;width:100%;border:0;background:none;font-family:inherit;cursor:pointer;margin:4px 0 6px;text-align:center;font-size:12px;font-weight:700;color:var(--mute)}
+.ph{display:flex;flex-direction:column;gap:4px;max-height:176px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}.ph::-webkit-scrollbar{display:none}.ph div{flex:none}
+/* sheet pages (run info, station times) share one grid cell, so the sheet keeps its height when you switch */
+#pgs{display:grid;overflow:hidden;padding:4px 0 calc(12px + env(safe-area-inset-bottom))}
+#pgs>div{grid-area:1/1;min-width:0;transition:transform .35s cubic-bezier(.215,.61,.355,1),visibility .35s}
+#inf,#dst{touch-action:none;padding:0 20px;cursor:grab}
+#pgs[data-p="0"]>#stp,#pgs[data-p="1"]>#inf{visibility:hidden}
+#pgs[data-p="0"]>#stp{transform:translateX(100%)}#pgs[data-p="1"]>#inf{transform:translateX(-100%)}
+#grab .tabs{margin:10px 0 0;--k:2}
 .ph small{font-size:12px;font-weight:600;color:var(--mute)}
 .rr.lt{color:var(--lc);font-weight:800}
 .rr{font-size:14px;font-weight:600;color:var(--mute);margin:4px 0 6px}
@@ -129,7 +135,7 @@ h1,.logo,#grab h2{font-weight:800;letter-spacing:-.03em}
 #flip{flex:none;max-width:55%;height:52px;border:0;border-radius:24px;padding:0 16px;background:var(--card);color:var(--ink);font:inherit;font-weight:700;font-size:14px;display:flex;align-items:center;gap:8px;white-space:nowrap;box-shadow:inset 0 0 0 2px var(--lc)}
 #flip[hidden]{display:none}#flip span{overflow:hidden;text-overflow:ellipsis}#flip:active{transform:scale(.97)}
 .tabs{position:relative;z-index:4;display:flex;margin:22px 16px 0;padding:3px;background:var(--fill);border-radius:99px}
-.tabs i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/3);border-radius:99px;background:var(--lc);transition:transform .35s cubic-bezier(.215,.61,.355,1)}
+.tabs i{position:absolute;top:3px;bottom:3px;left:3px;width:calc((100% - 6px)/var(--k,3));border-radius:99px;background:var(--lc);transition:transform .35s cubic-bezier(.215,.61,.355,1)}
 .tabs button{position:relative;flex:1;border:0;background:none;color:var(--ink);font:inherit;font-size:13px;font-weight:700;padding:9px 0;transition:color .2s}
 .tabs button.on{color:var(--on-lc,#fff)}
 .hint{display:none}
@@ -146,7 +152,7 @@ body.open #lr{transform:translateY(calc(4px + env(safe-area-inset-bottom) - var(
 body.open .wheel .strip{transform:translateY(calc((40px + env(safe-area-inset-bottom) - var(--sh,0px) - var(--up,0px)) / 2))}
 #cfg,.row,#note{transition:opacity .3s}.tabs{transition:transform .4s cubic-bezier(.215,.61,.355,1)}
 /* short screens: tabs take the station card's place while the sheet is open, or the wheel has no room */
-@media (max-height:740px){body.open{--up:var(--hd)}body.open :is(#cfg,.row,#note){opacity:0}body.open .tabs{transform:translateY(calc(-1*var(--up)))}}
+@media (max-height:740px){body.open{--up:var(--hd)}body.open :is(#cfg,.row,#note){opacity:0}body.open #tabs{transform:translateY(calc(-1*var(--up)))}}
 #sheet{bottom:0}
 /* setup screens */
 .stp{width:100%;max-width:520px;margin:0 auto}
@@ -161,7 +167,7 @@ body.open .wheel .strip{transform:translateY(calc((40px + env(safe-area-inset-bo
 .stl button{flex:none;border:0;border-radius:18px;background:var(--card);padding:12px 14px;font-size:17px;font-weight:600}
 .stl.none::after{content:"No station matches";text-align:center;color:var(--mute);font-weight:600;padding:16px}
 .stl .on{background:color-mix(in srgb,var(--lc) 16%,var(--card));box-shadow:inset 0 0 0 2px var(--lc);font-weight:800}
-@media (prefers-reduced-motion:reduce){.stp{animation:none}.tabs,.tabs i,#lr,#lr i,#lr img,.wheel .strip,.dots b{transition:none}}
+@media (prefers-reduced-motion:reduce){.stp{animation:none}#pgs>div,.tabs,.tabs i,#lr,#lr i,#lr img,.wheel .strip,.dots b{transition:none}}
 </style>
 </head>
 <body>
@@ -178,11 +184,12 @@ body.open .wheel .strip{transform:translateY(calc((40px + env(safe-area-inset-bo
 <div class="wheel"><div class="strip" id="strip"></div></div>
 <div id="lr" role="group" aria-label="Line"><i></i><div></div></div>
 <div id="scrim"></div>
-<div id="sheet"><div id="grab"><i></i><b id="ttl"></b></div><div id="body"></div></div>
+<div id="sheet"><div id="grab"><i></i><b id="ttl"></b><div class="tabs" id="pt"><i></i><button data-p="0">Run info</button><button data-p="1">Station times</button></div></div>
+  <div id="pgs" data-p="0"><div id="inf"></div><div id="stp"><div id="dst" class="rr"></div><div id="body"></div></div></div></div>
 <script>
 if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
 const $ = id => document.getElementById(id), P = n => /^\d+$/.test(n) ? n.padStart(3, "0") : n;
-let byCode = false, phX = false;
+let byCode = false;
 let S, N, st = {}, pin = null, cur = -1, tm;
 try { st = JSON.parse(localStorage.getItem("trn3") || "{}"); } catch (e) {}
 if (!st || typeof st !== "object") st = {};
@@ -327,12 +334,18 @@ const midStop = at => $("body").scrollLeft = at.offsetLeft - ($("body").clientWi
 function info(o, secs) {
   if (!o) return;
   const dm = Math.round((o.at - secs) / 60), [rt, ra, rz, ph] = runType(o.t), ck = o.t.line === "CCL" ? cclKind(o.t) : "", lt = lastTrips(o.t);
-  $("ttl").innerHTML = `<h2>${P(o.t.trn)}<span class="rt">${rt}</span>${ck ? `<span class="rt k${ck[0]}">${ck === "Loop" ? dlab("CCL", o.t.dir) : ck}</span>` : ""}<span class="p">${hm(o.at)} · ${dm > 0 ? "in " + dm + " min" : dm === 0 ? "now" : -dm + " min ago"}</span></h2><div class="rr">Run ${hm(ra)} – ${hm(rz)} · Stop ${o.i + 1} of ${o.t.stops.length}</div>${ph?.length > 1 ? `<div class="ph${phX ? " x" : ""}" id="ph">${ph.map((p, i) => `<div class="${p[1] <= o.t.stops[0][2] && o.t.stops[0][2] <= p[2] ? "on" : ""}"><time>${hm(p[1])}–${hm(p[2])}</time><b>${p[3] === 1 && !p[0].includes("|") && p[0].includes("⇄") ? p[4] : p[0].split("|")[0]}${i === ph.length - 1 ? `<em>${p[3] === 1 ? "Last trip" : "Ends run"}</em>` : ""}</b><small>${p[0].split("|")[1] || ""}</small></div>`).join("")}</div><button class="phc" id="phc"></button>` : ""}${lt.length ? `<div class="rr lt">★ Last train to ${lt.map(x => nm(x.stops.at(-1)[0]) + " (" + hm(x.stops[0][2]) + ")").join(" · ")}</div>` : ""}${ph?.length > 1 ? "" : `<div class="r">${nm(o.t.stops[0][0])} → ${nm(o.t.stops.at(-1)[0])}</div>`}`;
+  $("ttl").innerHTML = `<h2>${P(o.t.trn)}<span class="rt">${rt}</span>${ck ? `<span class="rt k${ck[0]}">${ck === "Loop" ? dlab("CCL", o.t.dir) : ck}</span>` : ""}<span class="p">${hm(o.at)} · ${dm > 0 ? "in " + dm + " min" : dm === 0 ? "now" : -dm + " min ago"}</span></h2>`;
+  const same = $("body")._id === o.id, y = same && $("ph")?.scrollTop; // a 10 s refresh of the same run keeps your scroll
+  $("dst").textContent = `Stop ${o.i + 1} of ${o.t.stops.length} · to ${nm(o.t.stops.at(-1)[0])}`;
+  $("inf").innerHTML = `<div class="rr">Run ${hm(ra)} – ${hm(rz)}</div>${ph?.length > 1 ? `<div class="ph" id="ph">${ph.map((p, i) => `<div class="${p[1] <= o.t.stops[0][2] && o.t.stops[0][2] <= p[2] ? "on" : ""}"><time>${hm(p[1])}–${hm(p[2])}</time><b>${p[3] === 1 && !p[0].includes("|") && p[0].includes("⇄") ? p[4] : p[0].split("|")[0]}${i === ph.length - 1 ? `<em>${p[3] === 1 ? "Last trip" : "Ends run"}</em>` : ""}</b><small>${p[0].split("|")[1] || ""}</small></div>`).join("")}</div>` : ""}${lt.length ? `<div class="rr lt">★ Last train to ${lt.map(x => nm(x.stops.at(-1)[0]) + " (" + hm(x.stops[0][2]) + ")").join(" · ")}</div>` : ""}${ph?.length > 1 ? "" : `<div class="r">${nm(o.t.stops[0][0])} → ${nm(o.t.stops.at(-1)[0])}</div>`}`;
   $("body").innerHTML = o.t.stops.map((x, i) => `<div class="s${i === o.i ? " at" : i < o.i ? " past" : ""}"><time>${hm(x[2])}</time><span>${cap(x[0])}${nm(x[0])}</span></div>`).join("");
-  const pe = $("ph"); if (pe) { const hh = () => phX ? Math.min(pe.children.length * 56, innerHeight * .32) + "px" : "56px"; pe.style.height = hh(); const f = () => { $("phc").textContent = phX ? "Collapse ▴" : `Phase ${Math.round(pe.scrollTop / 56) + 1} of ${pe.children.length} · swipe ↕ · tap to expand`; }; pe.onscroll = f; const i = Math.max(0, [...pe.children].findIndex(d => d.classList.contains("on"))); pe.scrollTop = phX ? 0 : i * 56; f(); $("phc").onclick = () => { phX = !phX; pe.classList.toggle("x", phX); pe.style.height = hh(); pe.scrollTop = phX ? 0 : i * 56; f(); }; }
-  const at = $("body").querySelector(".at"); if (at && $("body")._id !== o.id) midStop(at); // keep the current stop in view when the run changes; a 10 s refresh of the same run keeps your scroll
+  const pe = $("ph"), on = pe?.querySelector(".on"); if (pe) { pe.scrollTop = same ? y : on ? on.offsetTop - pe.offsetTop : 0; pe.style.touchAction = pe.scrollHeight > pe.clientHeight ? "pan-y" : "none"; } // a list that fits leaves the vertical drag to the sheet
+  const at = $("body").querySelector(".at"); if (at && !same) midStop(at); // keep the current stop in view when the run changes
   $("body")._id = o.id;
 }
+function page(p) { $("pgs").dataset.p = p; $("pt").firstChild.style.transform = `translateX(${p * 100}%)`; for (const b of $("pt").querySelectorAll("button")) { b.classList.toggle("on", +b.dataset.p === p); b.setAttribute("aria-pressed", +b.dataset.p === p); } }
+$("pt").onclick = e => { const b = e.target.closest("button"); if (b) page(+b.dataset.p); };
+page(0);
 // bottom sheet (motion-prompt #051): rises easeOutCubic .4s, handle drag down to close, scrim .36
 function sheet(open, dy = 0, drag = false) {
   const s = $("sheet"), sc = $("scrim"); if (!drag) { document.body.style.setProperty("--hd", $("tabs").offsetTop - $("cfg").offsetTop + "px"); document.body.classList.toggle("open", open); }
@@ -342,21 +355,22 @@ function sheet(open, dy = 0, drag = false) {
   sc.style.transition = drag ? "none" : "opacity .4s"; sc.style.opacity = drag ? .36 * a : open ? .12 : 0;
   if (open && !drag) { const at = $("body").querySelector(".at"); if (at) midStop(at); }
 }
-{ let y0 = null, dy = 0, x0 = 0, side = null; const h = $("grab"); // side: null until the drag picks an axis; a sideways drag scrolls the stops below
-  let sc = null; const pc = e => { try { h.setPointerCapture(e.pointerId); } catch (_) {} };
-  h.onpointerdown = e => { act = Date.now(); x0 = e.clientX; side = null; if (e.target.closest("button")) return; const l = e.target.closest(".ph"); if (l) { sc = [l, e.clientY, e.clientY]; pc(e); return; } y0 = e.clientY; dy = 0; pc(e); };
+{ let y0 = null, dy = 0, x0 = 0, side = null; // side: null until the drag picks an axis; a sideways drag switches page
+  let sc = null; const pc = e => { try { e.currentTarget.setPointerCapture(e.pointerId); } catch (_) {} };
+  for (const h of [$("grab"), $("inf"), $("dst")]) {
+  h.onpointerdown = e => { act = Date.now(); x0 = e.clientX; side = null; if (e.target.closest("button")) return; const l = e.target.closest(".ph"); if (l && e.pointerType === "mouse" && l.scrollHeight > l.clientHeight) { sc = [l, e.clientY, e.clientY]; pc(e); return; } y0 = e.clientY; dy = 0; pc(e); };
   h.onpointermove = e => { act = Date.now(); if (!sc && y0 == null) return;
     if (side == null) { const ax = Math.abs(e.clientX - x0), ay = Math.abs(e.clientY - (sc ? sc[2] : y0)); if (Math.max(ax, ay) < 6) return; side = ax > ay; }
-    if (side) { $("body").scrollLeft += x0 - e.clientX; x0 = e.clientX; return; }
+    if (side) { if (Math.abs(e.clientX - x0) > 40) page(e.clientX < x0 ? 1 : 0); return; }
     if (sc) { sc[0].scrollTop += sc[1] - e.clientY; sc[1] = e.clientY; return; } dy = e.clientY - y0; if (dy > 0) sheet(true, dy, true); };
-  h.onpointerup = h.onpointercancel = () => { if (sc) { sc = null; return; } if (y0 == null) return; y0 = null; if (!side) sheet(dy < 90); };
+  h.onpointerup = h.onpointercancel = () => { if (sc) { sc = null; return; } if (y0 == null) return; y0 = null; if (!side) sheet(dy < 90); }; }
   new ResizeObserver(() => document.body.style.setProperty("--sh", $("sheet").offsetHeight + "px")).observe($("sheet"), {box: "border-box"});
   $("scrim").onclick = () => sheet(false); }
 // mouse wheel / trackpad: vertical wheel scrolls the horizontal strip and the stops
 for (const el of [$("strip"), $("body")]) el.addEventListener("wheel", e => { if (Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return; e.preventDefault(); el.scrollBy({left: e.deltaY, behavior: "auto"}); }, {passive: false});
 $("strip").onscroll =() => { act = Date.now(); requestAnimationFrame(() => upd(true)); };
 $("strip").onclick = e => { const b = e.target.closest("button"); if (!b) return sheet(false);
-  if (+b.dataset.i === cur) sheet(true); else b.scrollIntoView({behavior: "smooth", inline: "center", block: "nearest"}); };
+  if (+b.dataset.i === cur) { if (!document.body.classList.contains("open")) page(0); sheet(true); } else b.scrollIntoView({behavior: "smooth", inline: "center", block: "nearest"}); };
 $("tabs").onclick = e => { const b = e.target.closest("button"), sp = $("strip"); if (!b) return;
   if (document.body.classList.contains("open")) sheet(false); // a tab-driven scroll must not pop the sheet
   if (pin) { pin = null; render(); } // pinned far-away run: re-centre on now first
